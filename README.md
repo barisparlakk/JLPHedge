@@ -4,6 +4,8 @@
 
 JLP is the liquidity token behind Jupiter Perps. Holding it earns trading fees, but it also leaves you long SOL, ETH and BTC, and the amount is not the pool weight you see on the website. Traders' open positions lock part of those tokens and add short exposure, so a hedge sized from the weights is too big. JLPHedge decodes the pool's accounts on Solana, works out the real exposure per JLP, and turns it into three short orders.
 
+**Live: [jlphedge.vercel.app](https://jlphedge.vercel.app)**
+
 It places no trades and holds no funds.
 
 ## Screenshots

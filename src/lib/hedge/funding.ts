@@ -219,6 +219,19 @@ const HEDGE_INDEX_IDS: ReadonlySet<string> = new Set<HedgeAssetSymbol>([
 // Matches USD-margined contract symbols referencing USDT, USDC, or USD (not USD1/USDG/ETHBTC/PERP-only).
 const USD_MARGINED_SYMBOL_RE = /(?:USDT|USDC|USD)(?![A-Z0-9])/i;
 
+// Venues whose perps are all USDC-margined but are listed by CoinGecko under the bare asset
+// symbol ("BTC", "ETH"). Phoenix settles every perp in USDC (https://www.phoenix.trade).
+const BARE_SYMBOL_USD_MARGINED_MARKETS: ReadonlySet<string> = new Set(["Phoenix"]);
+
+function isUsdMarginedTicker(market: string | undefined, symbol: string): boolean {
+  if (USD_MARGINED_SYMBOL_RE.test(symbol)) return true;
+  return (
+    market !== undefined &&
+    BARE_SYMBOL_USD_MARGINED_MARKETS.has(market) &&
+    HEDGE_INDEX_IDS.has(symbol.toUpperCase())
+  );
+}
+
 const ONE_DAY_SEC = 86_400;
 
 /**
@@ -265,7 +278,7 @@ export function venueMatrix(
   for (const ticker of tickers) {
     if (ticker.contract_type !== "perpetual") continue;
     if (!ticker.index_id || !HEDGE_INDEX_IDS.has(ticker.index_id)) continue;
-    if (!ticker.symbol || !USD_MARGINED_SYMBOL_RE.test(ticker.symbol)) continue;
+    if (!ticker.symbol || !isUsdMarginedTicker(ticker.market, ticker.symbol)) continue;
     if (
       typeof ticker.funding_rate !== "number" ||
       !Number.isFinite(ticker.funding_rate)

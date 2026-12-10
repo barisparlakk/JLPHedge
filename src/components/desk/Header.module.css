@@ -1,44 +1,40 @@
 .header {
-  padding-block: 1.25rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-block: 0.75rem;
   border-bottom: 1px solid var(--rule);
 }
 
-.top {
+.name {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 1rem 2rem;
-  align-items: flex-start;
-}
-
-.name {
-  max-width: 40rem;
+  align-items: baseline;
+  gap: 0 1rem;
+  min-width: 0;
 }
 
 .h1 {
-  font-size: var(--step-4);
-  line-height: 1;
+  font-size: var(--step-3);
+  line-height: 1.1;
   font-weight: 750;
   letter-spacing: -0.03em;
-  margin-bottom: 0.5rem;
 }
 
 .tagline {
   color: var(--ink-2);
-  max-width: 46ch;
+  font-size: var(--step--1);
+  max-width: 52ch;
 }
 
 .status {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-}
-
-@media (min-width: 700px) {
-  .status {
-    justify-items: end;
-    text-align: right;
-  }
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  font-size: var(--step--1);
 }
 
 .badge {
@@ -53,20 +49,8 @@
   font-weight: 600;
 }
 
-.refresh {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .updated {
   color: var(--ink-2);
-  font-size: var(--step--1);
-  min-width: 6.5rem;
-}
-
-.attr {
-  font-size: var(--step--1);
 }
 
 .attr a {
@@ -75,33 +59,29 @@
   min-height: var(--tap);
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.75rem 1.5rem;
-  margin-top: 1rem;
-}
-
 @media (max-width: 699px) {
-  .facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .header {
+    padding-block: 0.5rem;
+    gap: 0.125rem 0.75rem;
   }
-}
-
-.facts div {
-  display: grid;
-  gap: 0.125rem;
-  align-content: start;
-}
-
-.facts dt {
-  color: var(--ink-3);
-  font-size: var(--step--1);
-}
-
-.facts dd {
-  margin: 0;
-  font-size: var(--step-1);
-  font-weight: 450;
-  letter-spacing: -0.01em;
+  /* Wordmark and Refresh share a row; the tagline, snapshot badge, age and attribution follow. */
+  .name,
+  .status {
+    display: contents;
+  }
+  .h1 {
+    order: 1;
+    flex: 1 1 auto;
+  }
+  .status > button {
+    order: 2;
+  }
+  .tagline {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  .status > p,
+  .status > span {
+    order: 4;
+  }
 }

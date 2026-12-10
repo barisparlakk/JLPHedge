@@ -30,7 +30,23 @@
   --badge-bg: #1c2833;
   --badge-ink: #e7ecea;
 
+  /* Balance band tints. Each segment keeps its own on-colour so the in-bar label passes AA. */
+  --exp-sol: #8f5409;
+  --exp-sol-on: #ffffff;
+  --exp-eth: #c98a2a;
+  --exp-eth-on: #1c2833;
+  --exp-btc: #e0b05a;
+  --exp-btc-on: #1c2833;
+  --sh-sol: #2740c8;
+  --sh-sol-on: #ffffff;
+  --sh-eth: #7d93f0;
+  --sh-eth-on: #1c2833;
+  --sh-btc: #b4c1f6;
+  --sh-btc-on: #1c2833;
+
   --font-sans: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+  /* Numerals only: big figures and order sizes. Never running text. */
+  --font-num: var(--font-display), "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --step--1: 0.8125rem;
   --step-0: 0.9375rem;
   --step-1: 1.125rem;
@@ -72,6 +88,19 @@
     --bad: #ee9ac0;
     --badge-bg: #e3ebee;
     --badge-ink: #121a1f;
+
+  --exp-sol: #e0a247;
+  --exp-sol-on: #121a1f;
+  --exp-eth: #b97c25;
+  --exp-eth-on: #121a1f;
+  --exp-btc: #8a5a16;
+  --exp-btc-on: #e3ebee;
+  --sh-sol: #a3b2ff;
+  --sh-sol-on: #121a1f;
+  --sh-eth: #7184f0;
+  --sh-eth-on: #121a1f;
+  --sh-btc: #3a4cb8;
+  --sh-btc-on: #e3ebee;
   }
 }
 
@@ -100,4 +129,17 @@
   --bad: #ee9ac0;
   --badge-bg: #e3ebee;
   --badge-ink: #121a1f;
+
+  --exp-sol: #e0a247;
+  --exp-sol-on: #121a1f;
+  --exp-eth: #b97c25;
+  --exp-eth-on: #121a1f;
+  --exp-btc: #8a5a16;
+  --exp-btc-on: #e3ebee;
+  --sh-sol: #a3b2ff;
+  --sh-sol-on: #121a1f;
+  --sh-eth: #7184f0;
+  --sh-eth-on: #121a1f;
+  --sh-btc: #3a4cb8;
+  --sh-btc-on: #e3ebee;
 }

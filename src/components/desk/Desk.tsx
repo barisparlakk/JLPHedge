@@ -9,12 +9,14 @@ import styles from "./Desk.module.css";
 import { Header } from "./Header";
 import { History } from "./History";
 import { Methods } from "./Methods";
+import { Orders } from "./Orders";
 import { PositionPanel } from "./PositionPanel";
 import shared from "./shared.module.css";
 import { Shocks } from "./Shocks";
-import { Ticket } from "./Ticket";
+import { SignButton, SignDetail, Ticket, useSigner } from "./Ticket";
 import { useDeskData } from "./useDeskData";
 import { Venues } from "./Venues";
+import { YieldHero } from "./Yield";
 
 type Built = { model: DeskModel } | { error: string };
 
@@ -28,27 +30,42 @@ function Provide({ model, children }: { model: DeskModel | null; children: React
 
 function Skeleton() {
   return (
-    <div className={styles.grid} aria-busy="true" aria-label="Loading the desk">
-      <div className={styles.left}>
-        <div className={`${styles.slot} ${styles.slotPosition} ${styles.o1}`}>
-          <div className={styles.skel} style={{ height: "34rem" }} />
-        </div>
-        <div className={`${styles.slot} ${styles.o3}`}>
-          <div className={styles.skel} style={{ height: "30rem" }} />
-        </div>
+    <div className={styles.hero} aria-busy="true" aria-label="Loading the desk">
+      <div className={styles.cellYield}>
+        <div className={styles.skel} style={{ height: "14rem" }} />
       </div>
-      <div className={styles.main}>
-        <div className={`${styles.slot} ${styles.slotBalance} ${styles.o2}`}>
-          <div className={styles.skel} style={{ height: "26rem" }} />
-        </div>
-        <div className={`${styles.slot} ${styles.o4}`}>
-          <div className={styles.skel} style={{ height: "28rem" }} />
-        </div>
-        <div className={`${styles.slot} ${styles.o5}`}>
-          <div className={styles.skel} style={{ height: "30rem" }} />
-        </div>
+      <div className={styles.cellBand}>
+        <div className={styles.skel} style={{ height: "17rem" }} />
+      </div>
+      <div className={styles.cellOrders}>
+        <div className={styles.skel} style={{ height: "14rem" }} />
+      </div>
+      <div className={styles.cellControls}>
+        <div className={styles.skel} style={{ height: "8rem" }} />
       </div>
     </div>
+  );
+}
+
+/** The controls need the signer, which needs the model, so they live in a child of the model provider. */
+function Controls({
+  model,
+  inputs,
+  onChange,
+}: {
+  model: DeskModel;
+  inputs: DeskInputs;
+  onChange: (p: Partial<DeskInputs>) => void;
+}) {
+  const signer = useSigner(model, inputs);
+  return (
+    <PositionPanel
+      model={model}
+      inputs={inputs}
+      onChange={onChange}
+      signAction={<SignButton s={signer} />}
+      signDetail={<SignDetail s={signer} />}
+    />
   );
 }
 
@@ -123,52 +140,57 @@ export function Desk() {
                 </div>
               )}
 
-              <div className={styles.grid}>
-                <div className={styles.left}>
-                  <div className={`${styles.slot} ${styles.slotPosition} ${styles.o1}`}>
-                    <PositionPanel model={model} inputs={inputs} onChange={patch} />
-                  </div>
-                  <div className={`${styles.slot} ${styles.o3}`}>
-                    <Ticket model={model} inputs={inputs} />
-                  </div>
+              <div className={styles.hero}>
+                <div className={styles.cellYield}>
+                  <YieldHero model={model} />
                 </div>
-                <div className={styles.main}>
-                  <div className={`${styles.slot} ${styles.slotBalance} ${styles.o2}`}>
-                    <Balance model={model} hedgeRatio={inputs.hedgeRatio} />
-                  </div>
-                  <div className={`${styles.slot} ${styles.o4}`}>
-                    <Venues
-                      model={model}
-                      inputs={inputs}
-                      onChange={patch}
-                      failed={data.failed.derivatives}
-                      onRetry={() => retry(["derivatives"])}
-                    />
-                  </div>
-                  <div className={`${styles.slot} ${styles.o5}`}>
-                    <History
-                      model={model}
-                      inputs={inputs}
-                      onChange={patch}
-                      failed={data.failed.history}
-                      onRetry={() => retry(["history"])}
-                    />
-                  </div>
-                  <div className={`${styles.slot} ${styles.o6}`}>
-                    <Bands
-                      model={model}
-                      inputs={inputs}
-                      onChange={patch}
-                      failed={data.failed.history}
-                      onRetry={() => retry(["history"])}
-                    />
-                  </div>
-                  <div className={`${styles.slot} ${styles.o7}`}>
-                    <Shocks model={model} />
-                  </div>
-                  <div className={`${styles.slot} ${styles.o8}`}>
-                    <Methods model={model} />
-                  </div>
+                <div className={styles.cellBand}>
+                  <Balance model={model} hedgeRatio={inputs.hedgeRatio} />
+                </div>
+                <div className={styles.cellOrders}>
+                  <Orders model={model} inputs={inputs} />
+                </div>
+                <div className={styles.cellControls}>
+                  <Controls model={model} inputs={inputs} onChange={patch} />
+                </div>
+              </div>
+
+              <div className={styles.rest}>
+                <div className={styles.slot}>
+                  <Ticket model={model} inputs={inputs} />
+                </div>
+                <div className={styles.slot}>
+                  <Venues
+                    model={model}
+                    inputs={inputs}
+                    onChange={patch}
+                    failed={data.failed.derivatives}
+                    onRetry={() => retry(["derivatives"])}
+                  />
+                </div>
+                <div className={styles.slot}>
+                  <History
+                    model={model}
+                    inputs={inputs}
+                    onChange={patch}
+                    failed={data.failed.history}
+                    onRetry={() => retry(["history"])}
+                  />
+                </div>
+                <div className={styles.slot}>
+                  <Bands
+                    model={model}
+                    inputs={inputs}
+                    onChange={patch}
+                    failed={data.failed.history}
+                    onRetry={() => retry(["history"])}
+                  />
+                </div>
+                <div className={styles.slot}>
+                  <Shocks model={model} />
+                </div>
+                <div className={styles.slot}>
+                  <Methods model={model} />
                 </div>
               </div>
             </>

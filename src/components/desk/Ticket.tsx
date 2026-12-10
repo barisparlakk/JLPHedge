@@ -1,11 +1,11 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DeskInputs, DeskModel } from "../../lib/desk";
 import { useDevnetMemo, useSignPolicy, type HedgePolicy } from "../../lib/solana-client";
 import { Num } from "./How";
-import { intervalLabel, money, percent, percentSigned } from "./fmt";
+import { money, percent } from "./fmt";
 import shared from "./shared.module.css";
 import styles from "./Ticket.module.css";
 
@@ -29,7 +29,10 @@ function policyKey(model: DeskModel, inputs: DeskInputs): string {
   return JSON.stringify({ ...p, createdAt: undefined });
 }
 
-function SignAndWrite({ model, inputs }: { model: DeskModel; inputs: DeskInputs }) {
+export type Signer = ReturnType<typeof useSigner>;
+
+/** Signing and devnet state for one ticket. The button and its results can then sit in different places. */
+export function useSigner(model: DeskModel, inputs: DeskInputs) {
   const { connected, publicKey } = useWallet();
   const sign = useSignPolicy();
   const memo = useDevnetMemo();
@@ -58,21 +61,35 @@ function SignAndWrite({ model, inputs }: { model: DeskModel; inputs: DeskInputs 
   if (noLegs) blocked = "Choose at least one asset to hedge.";
   else if (missingVenue) blocked = "No venue data loaded, so the legs have no venue to sign.";
   else if (inputs.jlpAmount <= 0) blocked = "Enter a JLP amount above zero.";
-  else if (!connected) blocked = "Connect a wallet in Your position to sign.";
+  else if (!connected) blocked = "Connect a wallet above to sign.";
 
+  return {
+    model,
+    inputs,
+    connected,
+    publicKey,
+    sign,
+    memo,
+    devnetSol,
+    setDevnetSol,
+    noteId,
+    canSign,
+    busySign,
+    busyMemo,
+    blocked,
+  };
+}
+
+/** The action itself: one button with what signing does and why it may be blocked. */
+export function SignButton({ s }: { s: Signer }) {
+  const { sign, memo, model, inputs } = s;
   return (
-    <div className={styles.sign}>
-      <h3 className={shared.h3}>Sign this policy</h3>
-      <p className={shared.hint} id={noteId}>
-        Signing is free and moves no funds. It proves you chose these legs, at this size, at this
-        slot.
-      </p>
-
+    <div className={styles.signMain}>
       <button
         type="button"
-        className={shared.button}
-        disabled={!canSign || busySign}
-        aria-describedby={noteId}
+        className={`${shared.button} ${styles.signButton}`}
+        disabled={!s.canSign || s.busySign}
+        aria-describedby={s.noteId}
         onClick={() => {
           memo.reset();
           void sign.sign(buildPolicy(model, inputs));
@@ -84,15 +101,31 @@ function SignAndWrite({ model, inputs }: { model: DeskModel; inputs: DeskInputs 
             ? "Verifying signature"
             : "Sign this policy"}
       </button>
-      {blocked && <p className={shared.hint}>{blocked}</p>}
+      <p className={shared.hint} id={s.noteId}>
+        Signing is free and moves no funds.
+        <span className={shared.srOnly}>
+          {" "}
+          It proves you chose these legs, at this size, at this slot.
+        </span>
+      </p>
+      {s.blocked && <p className={shared.hint}>{s.blocked}</p>}
+    </div>
+  );
+}
 
+/** What signing produced, and the optional devnet memo. */
+export function SignDetail({ s }: { s: Signer }) {
+  const { sign, memo, publicKey, connected } = s;
+  const signed = sign.status === "done" && Boolean(sign.valid) && Boolean(sign.hash);
+  return (
+    <>
       {sign.status === "error" && sign.error && (
         <p className={styles.bad} role="alert">
           {sign.error}.
         </p>
       )}
       {sign.status === "done" && sign.hash && (
-        <div className={styles.result} role="status">
+        <div className={`${styles.result} ${styles.resultRow}`} role="status">
           <p className={sign.valid ? styles.good : styles.bad}>
             {sign.valid ? "Signature verified" : "Signature did not verify"}
           </p>
@@ -101,71 +134,81 @@ function SignAndWrite({ model, inputs }: { model: DeskModel; inputs: DeskInputs 
         </div>
       )}
 
-      <div className={styles.devnet}>
-        <h3 className={shared.h3}>Write to devnet</h3>
-        <p className={shared.hint}>
-          Stores the hash in a memo on Solana devnet so anyone can check it later. It costs a
-          fraction of a cent in devnet SOL, which has no value.
-        </p>
-        <div className={styles.buttons}>
-          <button
-            type="button"
-            className={shared.buttonQuiet}
-            disabled={
-              !(sign.status === "done" && sign.valid && sign.hash) || busyMemo || !connected
-            }
-            onClick={() => sign.hash && void memo.writeMemo(sign.hash)}
-          >
-            {memo.status === "building" || memo.status === "signing" || memo.status === "sending"
-              ? "Writing to devnet"
-              : memo.status === "confirming"
-                ? "Confirming"
-                : "Write to devnet"}
-          </button>
-          {memo.faucetUrl && publicKey && (
+      <details className={styles.devnet} key={signed ? "signed" : "unsigned"} open={signed}>
+        <summary className={styles.devnetSummary}>Write to devnet</summary>
+        <div className={styles.devnetBody}>
+          <p className={shared.hint}>
+            Stores the hash in a memo on Solana devnet so anyone can check it later. It costs a
+            fraction of a cent in devnet SOL, which has no value.
+          </p>
+          <div className={styles.buttons}>
             <button
               type="button"
               className={shared.buttonQuiet}
-              disabled={busyMemo}
-              onClick={async () => {
-                const r = await memo.airdrop(publicKey);
-                if (r.ok) setDevnetSol(await memo.balance(publicKey).catch(() => null));
-              }}
+              disabled={!signed || s.busyMemo || !connected}
+              onClick={() => sign.hash && void memo.writeMemo(sign.hash)}
             >
-              {memo.status === "airdropping" ? "Requesting devnet SOL" : "Get 1 devnet SOL"}
+              {memo.status === "building" || memo.status === "signing" || memo.status === "sending"
+                ? "Writing to devnet"
+                : memo.status === "confirming"
+                  ? "Confirming"
+                  : "Write to devnet"}
             </button>
+            {memo.faucetUrl && publicKey && (
+              <button
+                type="button"
+                className={shared.buttonQuiet}
+                disabled={s.busyMemo}
+                onClick={async () => {
+                  const r = await memo.airdrop(publicKey);
+                  if (r.ok) s.setDevnetSol(await memo.balance(publicKey).catch(() => null));
+                }}
+              >
+                {memo.status === "airdropping" ? "Requesting devnet SOL" : "Get 1 devnet SOL"}
+              </button>
+            )}
+          </div>
+          {!signed && <p className={shared.hint}>Sign the policy first.</p>}
+          {s.devnetSol !== null && (
+            <p className={shared.hint}>Devnet balance: {s.devnetSol.toFixed(3)} SOL.</p>
+          )}
+          {memo.status === "error" && memo.error && (
+            <p className={styles.bad} role="alert">
+              {memo.error}{" "}
+              {memo.faucetUrl && (
+                <a href={memo.faucetUrl} target="_blank" rel="noreferrer">
+                  Open the devnet faucet
+                </a>
+              )}
+            </p>
+          )}
+          {memo.status === "confirmed" && memo.explorerUrl && (
+            <p className={styles.good} role="status">
+              Written to devnet.{" "}
+              <a href={memo.explorerUrl} target="_blank" rel="noreferrer">
+                View the transaction on Solana Explorer
+              </a>
+            </p>
           )}
         </div>
-        {!(sign.status === "done" && sign.valid) && (
-          <p className={shared.hint}>Sign the policy first.</p>
-        )}
-        {devnetSol !== null && (
-          <p className={shared.hint}>Devnet balance: {devnetSol.toFixed(3)} SOL.</p>
-        )}
-        {memo.status === "error" && memo.error && (
-          <p className={styles.bad} role="alert">
-            {memo.error}{" "}
-            {memo.faucetUrl && (
-              <a href={memo.faucetUrl} target="_blank" rel="noreferrer">
-                Open the devnet faucet
-              </a>
-            )}
-          </p>
-        )}
-        {memo.status === "confirmed" && memo.explorerUrl && (
-          <p className={styles.good} role="status">
-            Written to devnet.{" "}
-            <a href={memo.explorerUrl} target="_blank" rel="noreferrer">
-              View the transaction on Solana Explorer
-            </a>
-          </p>
-        )}
-      </div>
-    </div>
+      </details>
+    </>
   );
 }
 
-export function Ticket({ model, inputs }: { model: DeskModel; inputs: DeskInputs }) {
+/** Button and results together, for places that don't need to split them. */
+export function SignPolicy({ model, inputs }: { model: DeskModel; inputs: DeskInputs }): ReactNode {
+  const s = useSigner(model, inputs);
+  return (
+    <>
+      <SignButton s={s} />
+      <SignDetail s={s} />
+    </>
+  );
+}
+
+/** The year, line by line: what the headline yield is made of. */
+export function Ticket({ model }: { model: DeskModel; inputs?: DeskInputs }) {
   const apy = model.apy;
   const headingId = useId();
   const delta = apy.netApyOnCapitalPct.value - apy.unhedgedApyPct.value;
@@ -173,63 +216,10 @@ export function Ticket({ model, inputs }: { model: DeskModel; inputs: DeskInputs
   return (
     <section className={shared.section} aria-labelledby={headingId}>
       <h2 id={headingId} className={shared.h2}>
-        Hedge ticket
+        Net yield, line by line
       </h2>
 
-      {model.ticket.length === 0 ? (
-        <p className={shared.lede}>No assets are selected, so there is nothing to short.</p>
-      ) : (
-        <ul className={styles.legs}>
-          {model.ticket.map((l) => (
-            <li key={l.symbol} className={styles.leg}>
-              <p className={styles.legText}>
-                <Num figure={l.tokens} text={l.text} label={`${l.symbol} short size`} />
-              </p>
-              <dl className={styles.legFacts}>
-                <div>
-                  <dt>Notional</dt>
-                  <dd>{money(l.notionalUsd.value)}</dd>
-                </div>
-                <div>
-                  <dt>Margin at {inputs.leverage}x</dt>
-                  <dd>
-                    <Num
-                      figure={l.marginUsd}
-                      text={money(l.marginUsd.value)}
-                      label={`${l.symbol} margin`}
-                    />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Funding APR</dt>
-                  <dd>
-                    <Num
-                      figure={l.fundingAprPct}
-                      text={percentSigned(l.fundingAprPct.value)}
-                      label={`${l.symbol} funding`}
-                    />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Funding paid every</dt>
-                  <dd>
-                    {l.venue
-                      ? intervalLabel({
-                          hours: l.intervalHours,
-                          verified: l.intervalVerified,
-                          assumed: l.intervalAssumed,
-                        })
-                      : "No venue"}
-                  </dd>
-                </div>
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
-
       <div className={styles.yield}>
-        <h3 className={shared.h3}>Net yield after funding</h3>
         <dl className={styles.yieldGrid}>
           <div>
             <dt>On capital, margin included</dt>
@@ -293,8 +283,6 @@ export function Ticket({ model, inputs }: { model: DeskModel; inputs: DeskInputs
           and removes the price risk. Funding is today's rate; it changes.
         </p>
       </div>
-
-      <SignAndWrite model={model} inputs={inputs} />
     </section>
   );
 }

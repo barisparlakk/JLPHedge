@@ -2,32 +2,43 @@
 
 import { useEffect, useId, useState } from "react";
 import type { AssetSymbol, DeskModel } from "../../lib/desk";
-import { Num } from "./How";
 import styles from "./Balance.module.css";
-import { money, moneyCompact, percent, plain } from "./fmt";
+import { money, percent, plain } from "./fmt";
+import { orderParts } from "./Orders";
 import shared from "./shared.module.css";
-import { niceTicks, useWidth } from "./useWidth";
+import { useWidth } from "./useWidth";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
 
-const ROW_H = 74;
-const STABLE_H = 52;
-const LABEL_Y = 14;
-const BAR_H = 18;
-const TOP = 6;
+/** Axis thickness, the gap between segments and the room kept right of the bars for the net delta readout. */
+const AXIS = 12;
+const SEG_GAP = 2;
+const GUTTER = 212;
+const ROW = 20;
 
 interface Row {
   symbol: AssetSymbol;
   exposure: number;
   hedge: number;
   naive: number;
+  size: string;
+  venue: string;
 }
 
 function balanceRows(model: DeskModel): Row[] {
   return ASSETS.map((symbol) => {
     const exposure = model.balance.exposure.find((e) => e.symbol === symbol)?.usd ?? 0;
     const h = model.balance.hedge.find((e) => e.symbol === symbol);
-    return { symbol, exposure, hedge: h?.usd ?? 0, naive: h?.naiveUsd ?? 0 };
+    const leg = model.ticket.find((t) => t.symbol === symbol);
+    const parts = leg ? orderParts(leg) : { size: "", venue: "" };
+    return {
+      symbol,
+      exposure,
+      hedge: h?.usd ?? 0,
+      naive: h?.naiveUsd ?? 0,
+      size: parts.size,
+      venue: parts.venue,
+    };
   });
 }
 
@@ -63,6 +74,37 @@ export function balanceSentence(model: DeskModel, hedgeRatio: number): string {
   return text;
 }
 
+/** Rough text width for fit decisions; deliberately a little wide so a label never touches the bar end. */
+const est = (text: string, px: number, em: number) => text.length * px * em;
+
+interface Outside {
+  key: string;
+  text: string;
+  x: number;
+  w: number;
+  anchorX: number;
+  row: number;
+}
+
+/** Place outside labels on the first row where they don't touch an earlier one. */
+function layoutOutside(
+  items: Array<{ key: string; text: string; cx: number; anchorX: number }>,
+  maxX: number,
+  px: number,
+): { placed: Outside[]; rows: number } {
+  const rowEnd: number[] = [];
+  const placed: Outside[] = [];
+  for (const it of [...items].sort((a, b) => a.cx - b.cx)) {
+    const w = est(it.text, px, 0.6) + 4;
+    const x = Math.max(0, Math.min(it.cx - w / 2, maxX - w));
+    let row = 0;
+    while (rowEnd[row] !== undefined && x < rowEnd[row]! + 10) row++;
+    rowEnd[row] = x + w;
+    placed.push({ key: it.key, text: it.text, x, w, anchorX: it.anchorX, row });
+  }
+  return { placed, rows: rowEnd.length };
+}
+
 export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: number }) {
   const uid = useId().replace(/:/g, "");
   const [wrapRef, width] = useWidth<HTMLDivElement>();
@@ -79,49 +121,202 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
   const netPct = model.balance.netDeltaAfterHedgePct;
 
   const W = Math.max(280, width);
-  const gutter = 64;
-  const left = 2;
-  const right = W - gutter;
-  const dMaxRaw = Math.max(1, stable, net, ...rows.flatMap((r) => [r.exposure, r.hedge, r.naive]));
-  const dMinRaw = Math.min(0, net * 1.15);
-  // Leave a little room past the longest bar so its end label never meets the next element.
-  const dMax = dMaxRaw * 1.02;
-  const x = (v: number) => left + ((v - dMinRaw) / (dMax - dMinRaw)) * (right - left);
-  const x0 = x(0);
-  const grow = (v: number) => (drawn ? Math.max(0, v) : 0);
-  const barW = (v: number) => Math.max(0, x(grow(v)) - x0);
+  const narrow = W < 640;
+  const gutter = W >= 900 ? GUTTER : 0;
+  const innerW = W - gutter;
+  const BAR = narrow ? 52 : 64;
+  const nameFont = narrow ? 12 : 13;
+  const bigFont = narrow ? 22 : 26;
 
-  const rowsH = rows.length * ROW_H;
-  const stableY = TOP + rowsH;
-  const axisY = stableY + STABLE_H + 46;
-  const H = axisY + 34;
-  const ticks = niceTicks(Math.min(0, dMinRaw), dMax, Math.max(2, Math.floor((right - left) / 90)));
+  const totalExp = rows.reduce((s, r) => s + r.exposure, 0);
+  const totalHedge = rows.reduce((s, r) => s + r.hedge, 0);
+  const totalNaive = rows.reduce((s, r) => s + r.naive, 0);
+  // One scale for both lanes and the ghost, so a longer pool-weight hedge still fits inside the band.
+  const domain = Math.max(1, totalExp, totalHedge, totalNaive);
+  const x = (v: number) => (Math.max(0, v) / domain) * innerW;
+  const grow = (v: number) => (drawn ? v : 0);
 
-  const needleX = x(net);
-  const needleLabel = `Net delta ${money(net)} (${percent(netPct, 1)})`;
-  const labelW = needleLabel.length * 7.2;
-  const flip = needleX + 10 + labelW > W - 2;
+  const segs = (side: "exp" | "sh") => {
+    let acc = 0;
+    return rows.map((r) => {
+      const value = side === "exp" ? r.exposure : r.hedge;
+      const start = acc;
+      acc += value;
+      const xs = x(start);
+      const xe = x(acc);
+      return { row: r, value, xs, xe, w: xe - xs };
+    });
+  };
+  const expSegs = segs("exp");
+  const hedSegs = segs("sh");
 
-  const title = "The balance: what your JLP exposes you to against the shorts that offset it";
-  const desc = `Above each axis is your exposure in dollars, below it the short hedge. Net delta after the hedge is ${money(net)}.`;
+  const gap = totalExp - totalHedge;
+  const hasGap = Math.abs(gap) >= 0.5;
+  const under = gap > 0;
+  const xEnd = x(Math.max(totalExp, totalHedge));
+
+  // Inside or outside, decided per segment from the widths we will draw.
+  const fitsInside = (w: number, name: string, amount: string) =>
+    w - SEG_GAP >= Math.max(est(name, nameFont, 0.6), est(amount, bigFont, 0.44)) + 20;
+
+  const expLabels = expSegs.map((s) => {
+    const name = s.row.symbol;
+    const amount = money(s.value);
+    return { s, name, amount, inside: s.value > 0 && fitsInside(s.w, name, amount) };
+  });
+  const hedLabels = hedSegs.map((s) => {
+    const name = s.row.venue || "No venue";
+    const amount = `${s.row.size} ${s.row.symbol}`;
+    return { s, name, amount, inside: s.value > 0 && fitsInside(s.w, name, amount) };
+  });
+
+  const gapText = under
+    ? `Unhedged ${money(gap)}`
+    : `Over-hedged ${money(-gap)}`;
+  const gapW = Math.abs(x(totalExp) - x(totalHedge));
+  const gapInside = hasGap && gapW >= est(gapText, 14, 0.6) + 16;
+
+  const topOut = layoutOutside(
+    expLabels
+      .filter((l) => l.s.value > 0 && !l.inside)
+      .map((l) => ({
+        key: l.s.row.symbol,
+        text: `${l.name} ${l.amount}`,
+        cx: (l.s.xs + l.s.xe) / 2,
+        anchorX: (l.s.xs + l.s.xe) / 2,
+      })),
+    W,
+    13,
+  );
+  const botItems: Array<{ key: string; text: string; cx: number; anchorX: number }> = hedLabels
+    .filter((l) => l.s.value > 0 && !l.inside)
+    .map((l) => ({
+      key: l.s.row.symbol,
+      text: `${l.amount} on ${l.name}`,
+      cx: (l.s.xs + l.s.xe) / 2,
+      anchorX: (l.s.xs + l.s.xe) / 2,
+    }));
+  if (hasGap && !gapInside && under) {
+    botItems.push({
+      key: "gap",
+      text: gapText,
+      cx: (x(totalExp) + x(totalHedge)) / 2,
+      anchorX: (x(totalExp) + x(totalHedge)) / 2,
+    });
+  }
+  const botOut = layoutOutside(botItems, W, 13);
+  const topExtra = hasGap && !gapInside && !under;
+  const topOutAll = topExtra
+    ? layoutOutside(
+        [
+          ...expLabels
+            .filter((l) => l.s.value > 0 && !l.inside)
+            .map((l) => ({
+              key: l.s.row.symbol,
+              text: `${l.name} ${l.amount}`,
+              cx: (l.s.xs + l.s.xe) / 2,
+              anchorX: (l.s.xs + l.s.xe) / 2,
+            })),
+          {
+            key: "gap",
+            text: gapText,
+            cx: (x(totalExp) + x(totalHedge)) / 2,
+            anchorX: (x(totalExp) + x(totalHedge)) / 2,
+          },
+        ],
+        W,
+        13,
+      )
+    : topOut;
+
+  const CAP = 22;
+  const upperTop = CAP + (topOutAll.rows ? topOutAll.rows * ROW + 6 : 0);
+  const axisTop = upperTop + BAR;
+  const lowerTop = axisTop + AXIS;
+  const lowerBot = lowerTop + BAR;
+  const ghostBot = lowerBot + 6;
+  const botTop = ghostBot + (botOut.rows ? 8 : 0);
+  const footBase = botTop + botOut.rows * ROW + 20;
+  const H = footBase + (gutter === 0 ? 28 : 0) + 6;
+  const axisMid = axisTop + AXIS / 2;
+
+  const netLabel =
+    Math.abs(net) < 1 ? "$0" : `${money(Math.abs(net))} ${net > 0 ? "long" : "short"}`;
+  const ghostText = `Pool-weight hedge ${money(totalNaive)}`;
+  // The readout sits in a fixed column, so long amounts step the numeral down instead of running off the page.
+  const netFont = Math.max(20, Math.min(32, (GUTTER - 30) / (netLabel.length * 0.46)));
+
+  const title = "The balance: what your JLP exposes you to, mirrored by the shorts that offset it";
+  const desc = `Above the axis is your exposure to SOL, ETH and BTC, ${money(totalExp)} in all. Below it are the shorts, ${money(totalHedge)}. Net delta after the hedge is ${money(net)}.`;
+
+  const inBar = (
+    side: "exp" | "sh",
+    l: { s: { row: Row; value: number; xs: number; w: number }; name: string; amount: string },
+    top: number,
+  ) => {
+    const tx = x(0) + l.s.xs + SEG_GAP / 2 + 10;
+    return (
+      <g
+        key={`${side}-${l.s.row.symbol}-label`}
+        className={styles.label}
+        data-side={side}
+        data-asset={l.s.row.symbol}
+        style={{ transform: `translate(${tx}px, ${top}px)`, opacity: drawn ? 1 : 0 }}
+        aria-hidden="true"
+      >
+        <text y={BAR / 2 - (narrow ? 3 : 5)} className={styles.name} fontSize={nameFont}>
+          {l.name}
+        </text>
+        <text y={BAR / 2 + bigFont - (narrow ? 5 : 7)} className={styles.amount} fontSize={bigFont}>
+          {l.amount}
+        </text>
+      </g>
+    );
+  };
+
+  const segRect = (
+    side: "exp" | "sh",
+    s: { row: Row; value: number; xs: number; xe: number; w: number },
+    top: number,
+  ) => {
+    const w = Math.max(0, s.w - SEG_GAP);
+    return (
+      <rect
+        key={`${side}-${s.row.symbol}`}
+        className={styles.seg}
+        data-side={side}
+        data-asset={s.row.symbol}
+        x={s.xs + SEG_GAP / 2}
+        y={top}
+        height={BAR}
+        width={grow(w)}
+        rx={3}
+        style={{ x: s.xs + SEG_GAP / 2, width: grow(w) }}
+      >
+        <title>
+          {side === "exp"
+            ? `${s.row.symbol} exposure ${money(s.value)}`
+            : `${s.row.symbol} short ${money(s.value)}${s.row.venue ? ` on ${s.row.venue}` : ""}`}
+        </title>
+      </rect>
+    );
+  };
+
+  const outsideText = (o: Outside, baseY: number, from: number, keyPrefix: string) => (
+    <g key={`${keyPrefix}-${o.key}`} aria-hidden="true">
+      <line x1={o.anchorX} x2={o.anchorX} y1={from} y2={baseY + (from > baseY ? 3 : -11)} className={styles.leader} />
+      <text x={o.x} y={baseY} className={styles.outside}>
+        {o.text}
+      </text>
+    </g>
+  );
 
   return (
     <section className={shared.section} aria-labelledby={`${uid}-h`}>
-      <h2 id={`${uid}-h`} className={shared.h2}>
+      <h2 id={`${uid}-h`} className={shared.h2} data-mark="both">
         The balance
       </h2>
-      <p className={shared.lede}>{balanceSentence(model, hedgeRatio)}</p>
-      <p className={styles.yield}>
-        Net yield after funding:{" "}
-        <strong>
-          <Num
-            figure={model.apy.netApyOnCapitalPct}
-            text={percent(model.apy.netApyOnCapitalPct.value, 1)}
-            label="net yield on capital"
-          />
-        </strong>{" "}
-        on capital, against {percent(model.apy.unhedgedApyPct.value, 1)} unhedged.
-      </p>
+      <p className={shared.srOnly}>{balanceSentence(model, hedgeRatio)}</p>
 
       <div ref={wrapRef} className={styles.wrap}>
         <svg
@@ -137,222 +332,201 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
           <defs>
             <pattern
               id={`${uid}-hatch`}
-              width="6"
-              height="6"
+              width="8"
+              height="8"
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(45)"
             >
-              <rect width="6" height="6" className={styles.hatchGround} />
-              <line x1="0" y1="0" x2="0" y2="6" className={styles.hatchLine} />
+              <rect width="8" height="8" className={styles.hatchGround} />
+              <line x1="0" y1="0" x2="0" y2="8" className={styles.hatchLine} />
             </pattern>
           </defs>
 
-          {ticks.map((t) => (
-            <line key={t} x1={x(t)} x2={x(t)} y1={TOP} y2={axisY} className={styles.grid} />
-          ))}
+          <text x={0} y={14} className={styles.caption}>
+            {`Exposure ${money(totalExp)}`}
+          </text>
 
-          {rows.map((r, i) => {
-            const y = TOP + i * ROW_H;
-            const expY = y + LABEL_Y + 6;
-            const spineY = expY + BAR_H + 2;
-            const hedY = spineY + 3;
-            const solid = Math.min(r.hedge, r.exposure);
-            const gap = r.exposure - r.hedge;
-            const gapFrom = Math.min(r.hedge, r.exposure);
-            const gapTo = Math.max(r.hedge, r.exposure);
-            const laneEnd = Math.max(r.hedge, r.exposure, r.naive);
-            return (
-              <g key={r.symbol}>
-                <text x={left} y={y + LABEL_Y} className={styles.rowLabel}>
-                  {r.symbol}
-                </text>
-                <line x1={left} x2={right} y1={spineY} y2={spineY} className={styles.spine} />
-                <line
-                  x1={x0}
-                  x2={x0}
-                  y1={expY - 2}
-                  y2={hedY + BAR_H + 2}
-                  className={styles.origin}
-                />
-                <rect
-                  className={styles.exposure}
-                  x={x0}
-                  y={expY}
-                  height={BAR_H}
-                  width={barW(r.exposure)}
-                  style={{ width: barW(r.exposure) }}
-                >
-                  <title>{`${r.symbol} exposure ${money(r.exposure)}`}</title>
-                </rect>
-                <text
-                  className={styles.value}
-                  y={expY + BAR_H - 2}
-                  style={{ transform: `translateX(${x(grow(r.exposure)) + 6}px)` }}
-                >
-                  {money(r.exposure)}
-                </text>
+          {/* Outside labels above the exposure lane. */}
+          {topOutAll.placed.map((o) =>
+            outsideText(o, upperTop - 10 - o.row * ROW, upperTop, "top"),
+          )}
 
-                <rect
-                  className={styles.hedge}
-                  x={x0}
-                  y={hedY}
-                  height={BAR_H}
-                  width={barW(solid)}
-                  style={{ width: barW(solid) }}
-                >
-                  <title>{`${r.symbol} short ${money(r.hedge)}`}</title>
-                </rect>
-                {Math.abs(gap) > 0.5 && (
-                  <rect
-                    className={styles.residual}
-                    y={hedY}
-                    height={BAR_H}
-                    x={x(grow(gapFrom))}
-                    width={Math.max(0, x(grow(gapTo)) - x(grow(gapFrom)))}
-                    style={{
-                      fill: `url(#${uid}-hatch)`,
-                      x: x(grow(gapFrom)),
-                      width: Math.max(0, x(grow(gapTo)) - x(grow(gapFrom))),
-                    }}
-                  >
-                    <title>
-                      {gap > 0
-                        ? `${r.symbol} unhedged ${money(gap)}`
-                        : `${r.symbol} over-hedged by ${money(-gap)}`}
-                    </title>
-                  </rect>
-                )}
-                {r.naive > 0 && (
-                  <rect
-                    className={styles.naive}
-                    x={x0}
-                    y={hedY - 1}
-                    height={BAR_H + 2}
-                    width={barW(r.naive)}
-                    rx={2}
-                    style={{ width: barW(r.naive) }}
-                  >
-                    <title>{`${r.symbol} pool-weight hedge ${money(r.naive)}`}</title>
-                  </rect>
-                )}
-                <text
-                  className={styles.value}
-                  y={hedY + BAR_H - 2}
-                  style={{ transform: `translateX(${x(grow(laneEnd)) + 6}px)` }}
-                >
-                  {money(r.hedge)}
-                </text>
-              </g>
-            );
-          })}
+          {expSegs.map((s) => segRect("exp", s, upperTop))}
 
-          <g>
-            <text x={left} y={stableY + LABEL_Y} className={styles.rowLabel}>
-              Stablecoins and fixed claims
-            </text>
+          {/* Over-hedged: the hatch fills the exposure lane where the shorts run past it. */}
+          {hasGap && !under && (
             <rect
-              className={styles.stable}
-              x={x0}
-              y={stableY + LABEL_Y + 6}
-              height={BAR_H}
-              width={barW(stable)}
-              style={{ width: barW(stable) }}
+              className={styles.gap}
+              x={x(totalExp)}
+              y={upperTop}
+              height={BAR}
+              width={grow(gapW)}
+              style={{ x: x(totalExp), width: grow(gapW) }}
+              fill={`url(#${uid}-hatch)`}
             >
-              <title>{`Stablecoins and fixed claims ${money(stable)}, not hedged`}</title>
+              <title>{`Over-hedged by ${money(-gap)}`}</title>
             </rect>
-            <text
-              className={styles.value}
-              y={stableY + LABEL_Y + 6 + BAR_H - 2}
-              style={{ transform: `translateX(${x(grow(stable)) + 6}px)` }}
+          )}
+
+          <rect
+            className={styles.axis}
+            x={0}
+            y={axisTop}
+            width={innerW + (gutter ? 14 : 0)}
+            height={AXIS}
+          />
+
+          {hedSegs.map((s) => segRect("sh", s, lowerTop))}
+
+          {/* Unhedged: the hatch fills the shorts lane where the shorts stop short of the exposure. */}
+          {hasGap && under && (
+            <rect
+              className={styles.gap}
+              x={x(totalHedge)}
+              y={lowerTop}
+              height={BAR}
+              width={grow(gapW)}
+              style={{ x: x(totalHedge), width: grow(gapW) }}
+              fill={`url(#${uid}-hatch)`}
             >
-              {money(stable)}
+              <title>{`Unhedged ${money(gap)}`}</title>
+            </rect>
+          )}
+
+          {/* Pool-weight hedge: the naive size, as a dashed outline under the shorts. */}
+          <rect
+            className={styles.ghost}
+            x={1}
+            y={lowerTop + 1}
+            height={BAR + 5}
+            width={Math.max(0, grow(x(totalNaive)) - 2)}
+            style={{ width: Math.max(0, grow(x(totalNaive)) - 2) }}
+            rx={3}
+          >
+            <title>{`Pool-weight hedge ${money(totalNaive)}`}</title>
+          </rect>
+
+          {expLabels
+            .filter((l) => l.inside)
+            .map((l) => inBar("exp", l, upperTop))}
+          {hedLabels
+            .filter((l) => l.inside)
+            .map((l) => inBar("sh", l, lowerTop))}
+
+          {hasGap && gapInside && (
+            <text
+              className={styles.gapText}
+              x={Math.min(x(totalExp), x(totalHedge)) + gapW / 2}
+              y={(under ? lowerTop : upperTop) + BAR / 2 + 5}
+              textAnchor="middle"
+            >
+              {gapText}
             </text>
-          </g>
+          )}
 
-          <line x1={x0} x2={x0} y1={stableY + LABEL_Y + 4} y2={axisY} className={styles.origin} />
-          <line x1={left} x2={right} y1={axisY} y2={axisY} className={styles.axis} />
-          {ticks.map((t) => (
-            <g key={`t${t}`}>
-              <line x1={x(t)} x2={x(t)} y1={axisY} y2={axisY + 5} className={styles.axis} />
-              <text
-                x={x(t)}
-                y={axisY + 20}
-                textAnchor={x(t) < left + 16 ? "start" : "middle"}
-                className={styles.tick}
-              >
-                {moneyCompact(t)}
-              </text>
-            </g>
-          ))}
+          {botOut.placed.map((o) => outsideText(o, botTop + o.row * ROW + 12, ghostBot, "bot"))}
 
+          {/* Foot row: the shorts total on the left, the pool-weight hedge at its end. */}
+          <text x={0} y={footBase} className={styles.caption}>
+            {`Shorts ${money(totalHedge)}`}
+          </text>
+          <text
+            x={Math.min(W, Math.max(x(totalNaive) + 4, 290))}
+            y={footBase}
+            textAnchor="end"
+            className={styles.ghostText}
+          >
+            {ghostText}
+          </text>
+
+          {/* The net delta: a diamond on the axis at the end of the longer lane. */}
           <g
             className={styles.needle}
-            style={{ transform: `translateX(${needleX}px)` }}
+            style={{ transform: `translate(${grow(xEnd)}px, ${axisMid}px)` }}
             aria-hidden="true"
           >
-            <line x1={0} x2={0} y1={axisY - 26} y2={axisY + 1} className={styles.needleLine} />
-            <path
-              d="M -6 -1 L 6 -1 L 0 9 Z"
-              transform={`translate(0 ${axisY - 36})`}
-              className={styles.needleHead}
-            />
-            <text
-              x={flip ? -10 : 10}
-              y={axisY - 28}
-              textAnchor={flip ? "end" : "start"}
-              className={styles.needleText}
-            >
-              {needleLabel}
-            </text>
+            <path d="M 0 -15 L 15 0 L 0 15 L -15 0 Z" className={styles.diamond} />
           </g>
+
+          {gutter > 0 ? (
+            <g aria-hidden="true">
+              <text x={innerW + 26} y={axisMid - 10} className={styles.netCaption}>
+                Net delta
+              </text>
+              <text
+                x={innerW + 26}
+                y={axisMid + 22}
+                className={styles.netValue}
+                fontSize={netFont}
+              >
+                {netLabel}
+              </text>
+              <text x={innerW + 26} y={axisMid + 40} className={styles.netCaption}>
+                {Math.abs(net) < 1 ? "fully hedged" : `${percent(Math.abs(netPct), 1)} of position`}
+              </text>
+            </g>
+          ) : (
+            <g aria-hidden="true">
+              <path
+                d="M 0 -7 L 7 0 L 0 7 L -7 0 Z"
+                transform={`translate(8 ${footBase + 18})`}
+                className={styles.diamond}
+              />
+              <text x={22} y={footBase + 22} className={styles.netCaption}>
+                {`Net delta ${netLabel} (${percent(Math.abs(netPct), 1)})`}
+              </text>
+            </g>
+          )}
         </svg>
       </div>
 
       <ul className={styles.legend} aria-label="Chart key">
         <li>
           <svg width="22" height="12" aria-hidden="true">
-            <rect width="22" height="12" rx="2" className={styles.exposure} />
+            <rect width="22" height="12" rx="2" className={styles.keyExp} />
           </svg>
           Exposure inside your JLP
         </li>
         <li>
           <svg width="22" height="12" aria-hidden="true">
-            <rect width="22" height="12" rx="2" className={styles.hedge} />
+            <rect width="22" height="12" rx="2" className={styles.keyShort} />
           </svg>
           Short hedge
-        </li>
-        <li>
-          <svg width="22" height="12" aria-hidden="true">
-            <rect x="1" y="1" width="20" height="10" rx="2" className={styles.naive} />
-          </svg>
-          Pool-weight hedge, for comparison
         </li>
         <li>
           <svg width="22" height="12" aria-hidden="true">
             <defs>
               <pattern
                 id={`${uid}-hatch-key`}
-                width="6"
-                height="6"
+                width="8"
+                height="8"
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(45)"
               >
-                <rect width="6" height="6" className={styles.hatchGround} />
-                <line x1="0" y1="0" x2="0" y2="6" className={styles.hatchLine} />
+                <rect width="8" height="8" className={styles.hatchGround} />
+                <line x1="0" y1="0" x2="0" y2="8" className={styles.hatchLine} />
               </pattern>
             </defs>
-            <rect
-              width="22"
-              height="12"
-              rx="2"
-              fill={`url(#${uid}-hatch-key)`}
-              className={styles.residualKey}
-            />
+            <rect width="22" height="12" rx="2" fill={`url(#${uid}-hatch-key)`} />
           </svg>
           Unhedged
         </li>
+        <li>
+          <svg width="22" height="12" aria-hidden="true">
+            <rect x="1" y="1" width="20" height="10" rx="2" className={styles.ghostKey} />
+          </svg>
+          Pool-weight hedge, for comparison
+        </li>
+        <li>
+          <svg width="14" height="14" aria-hidden="true">
+            <path d="M 7 0 L 14 7 L 7 14 L 0 7 Z" className={styles.diamond} />
+          </svg>
+          Net delta
+        </li>
+        <li className={styles.stableNote}>
+          Not drawn: {money(stable)} in stablecoins and fixed claims, which carry no price risk.
+        </li>
       </ul>
-
       <div className={shared.srOnly}>
         <table>
           <caption>Exposure and hedge by asset, in US dollars</caption>

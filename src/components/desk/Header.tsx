@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import type { DeskModel } from "../../lib/desk";
 import { COINGECKO_HREF } from "./context";
-import { Num } from "./How";
-import { agoLabel, dateLabel, money, percentSigned, plain } from "./fmt";
+import { agoLabel, dateLabel, plain } from "./fmt";
 import styles from "./Header.module.css";
 import shared from "./shared.module.css";
 
@@ -39,97 +38,41 @@ export function Header({
 
   return (
     <header className={styles.header}>
-      <div className={styles.top}>
-        <div className={styles.name}>
-          <h1 className={styles.h1}>JLPHedge</h1>
-          <p className={styles.tagline}>
-            Size the SOL, ETH and BTC shorts that hedge a Jupiter JLP position, and see the yield
-            left after funding.
-          </p>
-        </div>
-        <div className={styles.status}>
-          {model ? (
-            fixture ? (
-              <p className={styles.badge}>
-                Snapshot from {dateLabel(model.meta.capturedAt ?? model.meta.builtAt)}
-              </p>
-            ) : (
-              <p className={styles.live}>Live data from slot {plain(model.meta.slot, 0)}</p>
-            )
-          ) : (
-            <p className={styles.live}>Loading pool data</p>
-          )}
-          <div className={styles.refresh}>
-            <Updated at={fetchedAt} />
-            <button
-              type="button"
-              className={shared.buttonQuiet}
-              onClick={onRefresh}
-              disabled={refreshing}
-              aria-live="polite"
-            >
-              {refreshing ? "Refreshing" : "Refresh"}
-            </button>
-          </div>
-          <p className={styles.attr}>
-            <a href={cg.href} target="_blank" rel="noreferrer">
-              {cg.text}
-            </a>
-          </p>
-        </div>
+      <div className={styles.name}>
+        <h1 className={styles.h1}>JLPHedge</h1>
+        <p className={styles.tagline}>
+          Size the SOL, ETH and BTC shorts that hedge a Jupiter JLP position, and see the yield
+          left after funding.
+        </p>
       </div>
-
-      {model && (
-        <dl className={styles.facts}>
-          <div>
-            <dt>JLP price from the pool (NAV)</dt>
-            <dd>
-              <Num
-                figure={model.pool.navUsd}
-                text={money(model.pool.navUsd.value, 4)}
-                label="NAV"
-              />
-            </dd>
-          </div>
-          <div>
-            <dt>JLP price on DEXes</dt>
-            <dd>
-              {model.pool.dexPriceUsd && model.pool.dexPremiumPct ? (
-                <>
-                  {money(model.pool.dexPriceUsd.value, 4)}{" "}
-                  <Num
-                    figure={model.pool.dexPremiumPct}
-                    text={`${percentSigned(model.pool.dexPremiumPct.value, 2)} to NAV`}
-                    label="DEX premium"
-                  />
-                </>
-              ) : (
-                "Not loaded"
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Pool size</dt>
-            <dd>
-              <Num
-                figure={model.pool.recomputedAumUsd}
-                text={money(model.pool.recomputedAumUsd.value)}
-                label="pool size"
-              />
-            </dd>
-          </div>
-          <div>
-            <dt>Your position</dt>
-            <dd>
-              <Num
-                figure={model.position.positionUsd}
-                text={money(model.position.positionUsd.value)}
-                label="position value"
-              />
-            </dd>
-          </div>
-        </dl>
-      )}
+      <div className={styles.status}>
+        {model ? (
+          fixture ? (
+            <p className={styles.badge}>
+              Snapshot from {dateLabel(model.meta.capturedAt ?? model.meta.builtAt)}
+            </p>
+          ) : (
+            <p className={styles.live}>Live data from slot {plain(model.meta.slot, 0)}</p>
+          )
+        ) : (
+          <p className={styles.live}>Loading pool data</p>
+        )}
+        <Updated at={fetchedAt} />
+        <button
+          type="button"
+          className={shared.buttonQuiet}
+          onClick={onRefresh}
+          disabled={refreshing}
+          aria-live="polite"
+        >
+          {refreshing ? "Refreshing" : "Refresh"}
+        </button>
+        <p className={styles.attr}>
+          <a href={cg.href} target="_blank" rel="noreferrer">
+            {cg.text}
+          </a>
+        </p>
+      </div>
     </header>
   );
 }

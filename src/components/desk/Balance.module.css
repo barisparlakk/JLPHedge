@@ -9,84 +9,90 @@
   height: auto;
   overflow: visible;
   font-family: var(--font-sans);
+}
+
+/* The segments: ochre masses above the axis, ultramarine masses below it. Each asset keeps its tint. */
+.seg {
+  transition:
+    width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
+    x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.seg[data-side="exp"][data-asset="SOL"] {
+  fill: var(--exp-sol);
+}
+.seg[data-side="exp"][data-asset="ETH"] {
+  fill: var(--exp-eth);
+}
+.seg[data-side="exp"][data-asset="BTC"] {
+  fill: var(--exp-btc);
+}
+.seg[data-side="sh"][data-asset="SOL"] {
+  fill: var(--sh-sol);
+}
+.seg[data-side="sh"][data-asset="ETH"] {
+  fill: var(--sh-eth);
+}
+.seg[data-side="sh"][data-asset="BTC"] {
+  fill: var(--sh-btc);
+}
+
+.label {
+  transition:
+    transform var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity var(--draw) ease-out;
+}
+
+.label[data-side="exp"][data-asset="SOL"] {
+  fill: var(--exp-sol-on);
+}
+.label[data-side="exp"][data-asset="ETH"] {
+  fill: var(--exp-eth-on);
+}
+.label[data-side="exp"][data-asset="BTC"] {
+  fill: var(--exp-btc-on);
+}
+.label[data-side="sh"][data-asset="SOL"] {
+  fill: var(--sh-sol-on);
+}
+.label[data-side="sh"][data-asset="ETH"] {
+  fill: var(--sh-eth-on);
+}
+.label[data-side="sh"][data-asset="BTC"] {
+  fill: var(--sh-btc-on);
+}
+
+.name {
+  font-weight: 600;
+}
+
+/* Amounts take the numeral face: they are the figures the band is read by. */
+.amount {
+  font-family: var(--font-num);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.grid {
-  stroke: var(--rule);
-  stroke-width: 1;
-}
-
-.spine {
-  stroke: var(--rule);
-  stroke-width: 1;
-}
-
-.origin {
-  stroke: var(--ink-3);
-  stroke-width: 1;
+  letter-spacing: -0.005em;
 }
 
 .axis {
-  stroke: var(--ink-3);
-  stroke-width: 1;
+  fill: var(--ink);
 }
 
-.rowLabel {
+.diamond {
   fill: var(--ink);
-  font-size: 13px;
-  font-weight: 650;
+  stroke: var(--paper);
+  stroke-width: 3;
+  stroke-linejoin: round;
 }
 
-.value {
-  fill: var(--ink);
-  font-size: 13px;
+.needle {
   transition: transform var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.tick {
-  fill: var(--ink-3);
-  font-size: 12px;
-}
-
-.exposure {
-  fill: var(--exposure);
+.gap {
   transition:
     width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
     x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.hedge {
-  fill: var(--hedge);
-  transition:
-    width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
-    x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.residual {
-  stroke: var(--residual);
-  stroke-width: 1;
-  transition:
-    width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
-    x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.residualKey {
-  stroke: var(--residual);
-  stroke-width: 1;
-}
-
-.stable {
-  fill: var(--ink-3);
-  fill-opacity: 0.35;
-  transition: width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.naive {
-  fill: none;
-  stroke: var(--naive);
-  stroke-width: 1.5;
-  transition: width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .hatchGround {
@@ -95,33 +101,82 @@
 
 .hatchLine {
   stroke: var(--residual);
-  stroke-width: 2;
+  stroke-width: 3;
 }
 
-.needle {
-  transition: transform var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.needleLine {
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-
-.needleHead {
+.gapText {
   fill: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 5px;
+  stroke-linejoin: round;
 }
 
-.needleText {
-  fill: var(--ink);
+.ghost {
+  fill: none;
+  stroke: var(--naive);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  transition: width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ghostKey {
+  fill: none;
+  stroke: var(--naive);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.keyExp {
+  fill: var(--exp-sol);
+}
+
+.keyShort {
+  fill: var(--sh-sol);
+}
+
+.caption {
+  fill: var(--ink-2);
   font-size: 13px;
   font-weight: 650;
+}
+
+.ghostText {
+  fill: var(--ink-2);
+  font-size: 13px;
+}
+
+.outside {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.leader {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.netCaption {
+  fill: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.netValue {
+  fill: var(--ink);
+  font-family: var(--font-num);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem 1.25rem;
-  margin-top: 0.75rem;
+  margin-top: 0.5rem;
   font-size: var(--step--1);
   color: var(--ink-2);
 }
@@ -132,7 +187,6 @@
   gap: 0.5rem;
 }
 
-.yield {
-  margin: -0.5rem 0 1.25rem;
-  font-size: var(--step-1);
+.stableNote {
+  color: var(--ink-3);
 }

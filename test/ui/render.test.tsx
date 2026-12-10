@@ -15,12 +15,14 @@ import { Balance, balanceSentence } from "../../src/components/desk/Balance";
 import { Bands } from "../../src/components/desk/Bands";
 import { ModelContext } from "../../src/components/desk/context";
 import { Header } from "../../src/components/desk/Header";
+import { Orders, orderParts } from "../../src/components/desk/Orders";
 import { History } from "../../src/components/desk/History";
 import { Methods } from "../../src/components/desk/Methods";
 import { PositionPanel } from "../../src/components/desk/PositionPanel";
 import { Shocks } from "../../src/components/desk/Shocks";
-import { Ticket } from "../../src/components/desk/Ticket";
+import { SignPolicy, Ticket } from "../../src/components/desk/Ticket";
 import { Venues } from "../../src/components/desk/Venues";
+import { YieldHero } from "../../src/components/desk/Yield";
 import { intervalLabel, parseAmount } from "../../src/components/desk/fmt";
 import { FIXTURE_NOW, loadFixturePayloads } from "../desk/payloads";
 
@@ -41,8 +43,15 @@ function renderAll(model: DeskModel, inputs: DeskInputs): string {
     <SolanaProviders>
       <ModelContext.Provider value={model}>
         <Header model={model} fetchedAt={null} refreshing={false} onRefresh={noop} />
-        <PositionPanel model={model} inputs={inputs} onChange={noop} />
+        <YieldHero model={model} />
         <Balance model={model} hedgeRatio={inputs.hedgeRatio} />
+        <Orders model={model} inputs={inputs} />
+        <PositionPanel
+          model={model}
+          inputs={inputs}
+          onChange={noop}
+          signAction={<SignPolicy model={model} inputs={inputs} />}
+        />
         <Ticket model={model} inputs={inputs} />
         <Venues model={model} inputs={inputs} onChange={noop} onRetry={noop} />
         <History model={model} inputs={inputs} onChange={noop} onRetry={noop} />
@@ -66,8 +75,10 @@ describe("desk sections render from the fixture model", () => {
     expectClean(html);
     for (const heading of [
       "Your position",
+      "Net yield after funding",
       "The balance",
       "Hedge ticket",
+      "Net yield, line by line",
       "Where to short",
       "Where JLP&#x27;s return came from",
       "Rebalance bands",
@@ -79,6 +90,34 @@ describe("desk sections render from the fixture model", () => {
     expect(html).toContain("Snapshot from 10 Dec 2026");
     expect(html).toContain("Data provided by CoinGecko");
     expect(html).toContain("Signing is free and moves no funds");
+    expect(html).toContain("Sign this policy");
+  });
+
+  it("leads with the net yield as one numeral and sets it against the unhedged yield", () => {
+    const model = build();
+    const html = renderAll(model, DEFAULT_INPUTS);
+    expect(html).toMatch(/>25\.3%<\/p>/);
+    expect(html).toContain("net yield on capital");
+    expect(html).toContain("vs 23.9% unhedged");
+  });
+
+  it("typesets each short order with its size apart from the words around it", () => {
+    const model = build();
+    const html = renderAll(model, DEFAULT_INPUTS);
+    expect(html).toMatch(/Short<\/span><span[^>]*>255<\/span><span[^>]*>SOL<\/span><span[^>]*>on Binance<\/span>/);
+    expect(orderParts(model.ticket[0]!)).toEqual({ size: "255", venue: "Binance" });
+    expect(orderParts({ ...model.ticket[0]!, text: "Short 255 SOL" })).toEqual({
+      size: "255",
+      venue: "",
+    });
+  });
+
+  it("describes the balance band and gives it a data table", () => {
+    const model = build();
+    const html = renderAll(model, DEFAULT_INPUTS);
+    expect(html).toContain("The balance: what your JLP exposes you to");
+    expect(html).toContain("Exposure and hedge by asset, in US dollars");
+    expect(html).toContain("Pool-weight hedge");
   });
 
   it("shows ours and the pool-weight hedge side by side in the shock table", () => {
@@ -131,6 +170,7 @@ describe("extremes and degraded data", () => {
     const html = renderAll(build(patch), inputs);
     expectClean(html);
     expect(html).toContain("The balance");
+    expect(html).toContain("Net delta");
   });
 
   it("explains the net delta when the hedge is not 100%", () => {

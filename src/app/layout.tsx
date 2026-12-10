@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans } from "next/font/google";
+import { Barlow_Condensed, Instrument_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { SolanaProviders } from "../lib/solana-client";
 import "./tokens.css";
@@ -8,6 +8,14 @@ import "./globals.css";
 const grotesk = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-grotesk",
+  display: "swap",
+});
+
+/** Numerals only. Barlow Condensed ships a tnum feature, so figures stay in line when they stack. */
+const display = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -31,7 +39,7 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="en" className={grotesk.variable}>
+    <html lang="en" className={`${grotesk.variable} ${display.variable}`}>
       <body>
         <SolanaProviders>{children}</SolanaProviders>
       </body>

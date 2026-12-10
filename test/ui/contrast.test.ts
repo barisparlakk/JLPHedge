@@ -80,6 +80,12 @@ const TEXT_PAIRS: Array<[fg: string, bg: string, min: number]> = [
   ["fees-ink", "paper-2", 4.5],
   ["hedge-on", "hedge", 4.5],
   ["badge-ink", "badge-bg", 7],
+  ["exp-sol-on", "exp-sol", 4.5],
+  ["exp-eth-on", "exp-eth", 4.5],
+  ["exp-btc-on", "exp-btc", 4.5],
+  ["sh-sol-on", "sh-sol", 4.5],
+  ["sh-eth-on", "sh-eth", 4.5],
+  ["sh-btc-on", "sh-btc", 4.5],
 ];
 
 /** Non-text marks and control boundaries need 3:1 against the surface they sit on. */
@@ -95,6 +101,8 @@ const GRAPHIC_PAIRS: Array<[fg: string, bg: string, min: number]> = [
   ["fees", "paper", 3],
   ["naive", "paper", 3],
   ["ink", "paper", 3],
+  ["exp-sol", "paper", 3],
+  ["sh-sol", "paper", 3],
 ];
 
 describe("token contrast", () => {

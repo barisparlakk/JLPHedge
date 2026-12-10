@@ -1,7 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { AprSource, AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
 import { fetchTopHolders, useJlpBalance, type TopHoldersResponse } from "../../lib/solana-client";
 import { COINGECKO_HREF } from "./context";
@@ -222,10 +222,14 @@ export function PositionPanel({
   model,
   inputs,
   onChange,
+  signAction,
+  signDetail,
 }: {
   model: DeskModel;
   inputs: DeskInputs;
   onChange: (patch: Partial<DeskInputs>) => void;
+  signAction?: ReactNode;
+  signDetail?: ReactNode;
 }) {
   const [source, setSource] = useState<Source>("amount");
   const [holder, setHolder] = useState<string | null>(null);
@@ -241,57 +245,38 @@ export function PositionPanel({
   };
 
   return (
-    <section className={shared.section} aria-labelledby={`${groupId}-h`}>
-      <h2 id={`${groupId}-h`} className={shared.h2}>
+    <section className={styles.controls} aria-labelledby={`${groupId}-h`}>
+      <h2 id={`${groupId}-h`} className={shared.srOnly}>
         Your position
       </h2>
 
-      <fieldset className={shared.segmented}>
-        <legend>JLP amount from</legend>
-        {(
-          [
-            ["wallet", "Wallet"],
-            ["holders", "Top holders"],
-            ["amount", "Type it"],
-          ] as const
-        ).map(([id, text]) => (
-          <label key={id} className={shared.segment}>
-            <input
-              type="radio"
-              name={`${groupId}-source`}
-              checked={source === id}
-              onChange={() => setSource(id)}
-            />
-            <span>{text}</span>
-          </label>
-        ))}
-      </fieldset>
+      <div className={styles.row}>
+        <fieldset className={`${shared.segmented} ${styles.source}`}>
+          <legend>JLP amount from</legend>
+          {(
+            [
+              ["wallet", "Wallet"],
+              ["holders", "Top holders"],
+              ["amount", "Type it"],
+            ] as const
+          ).map(([id, text]) => (
+            <label key={id} className={shared.segment}>
+              <input
+                type="radio"
+                name={`${groupId}-source`}
+                checked={source === id}
+                onChange={() => setSource(id)}
+              />
+              <span>{text}</span>
+            </label>
+          ))}
+        </fieldset>
 
-      <div className={styles.sourceBody}>
-        {source === "wallet" && (
-          <WalletSource
-            active
-            onAmount={(jlp) => {
-              onChange({ jlpAmount: jlp });
-            }}
-          />
-        )}
-        {source === "holders" && (
-          <HoldersSource
-            active
-            selected={holder}
-            onPick={(jlp, address) => {
-              setHolder(address);
-              onChange({ jlpAmount: jlp });
-            }}
-          />
-        )}
-      </div>
+        <div className={styles.amount}>
+          <AmountSource inputs={inputs} model={model} onChange={onChange} />
+        </div>
 
-      <div className={styles.fields}>
-        <AmountSource inputs={inputs} model={model} onChange={onChange} />
-
-        <div className={shared.field}>
+        <div className={`${shared.field} ${styles.ratioField}`}>
           <label className={shared.label} htmlFor={ratioId}>
             Hedge ratio ({percent(inputs.hedgeRatio * 100, 0)})
           </label>
@@ -327,7 +312,7 @@ export function PositionPanel({
           <legend className={shared.label}>Assets to hedge</legend>
           <div className={styles.assetRow}>
             {ASSETS.map((a) => (
-              <label key={a} className={styles.asset}>
+              <label key={a} className={styles.asset} data-asset={a}>
                 <input
                   type="checkbox"
                   checked={inputs.hedgedAssets.includes(a)}
@@ -339,6 +324,34 @@ export function PositionPanel({
           </div>
         </fieldset>
 
+        {signAction ? <div className={styles.signCell}>{signAction}</div> : null}
+
+        {source !== "amount" && (
+          <div className={`${styles.sourceBody} ${styles.full}`}>
+            {source === "wallet" && (
+              <WalletSource
+                active
+                onAmount={(jlp) => {
+                  onChange({ jlpAmount: jlp });
+                }}
+              />
+            )}
+            {source === "holders" && (
+              <HoldersSource
+                active
+                selected={holder}
+                onPick={(jlp, address) => {
+                  setHolder(address);
+                  onChange({ jlpAmount: jlp });
+                }}
+              />
+            )}
+          </div>
+        )}
+
+
+        <div className={styles.extras}>
+        {signDetail}
         <details className={styles.more}>
           <summary className={styles.summary}>Costs and yield source</summary>
           <div className={styles.moreBody}>
@@ -402,6 +415,7 @@ export function PositionPanel({
             </fieldset>
           </div>
         </details>
+        </div>
       </div>
     </section>
   );

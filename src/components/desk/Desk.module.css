@@ -27,7 +27,7 @@
 }
 
 .main2 {
-  padding-block: 1.5rem 3rem;
+  padding-block: 1.25rem 3rem;
   min-width: 0;
 }
 
@@ -35,82 +35,62 @@
   outline: none;
 }
 
-/* Narrow: one flow, ordered position, balance, ticket, then the rest. */
-.grid {
-  display: flex;
-  flex-direction: column;
+/*
+ * The hero is one grid. Narrow: yield, balance, orders, then the controls, so the answer comes first.
+ * Wide: yield beside the orders, the balance across the full width, the controls under it.
+ */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-lg);
 }
 
-.left,
-.main {
-  display: contents;
+.cellYield,
+.cellBand,
+.cellOrders,
+.cellControls {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas:
+      "yield orders"
+      "band band"
+      "controls controls";
+    column-gap: 4rem;
+    row-gap: 1.25rem;
+  }
+  .cellYield {
+    grid-area: yield;
+  }
+  .cellOrders {
+    grid-area: orders;
+  }
+  .cellBand {
+    grid-area: band;
+  }
+  .cellControls {
+    grid-area: controls;
+  }
+}
+
+.rest {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--gap-xl);
 }
 
 .slot {
   padding-block: var(--gap-lg);
   border-top: 1px solid var(--rule);
   min-width: 0;
+  --mark: var(--exposure);
 }
 
-.slotPosition {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.o1 {
-  order: 1;
-}
-.o2 {
-  order: 2;
-}
-.o3 {
-  order: 3;
-}
-.o4 {
-  order: 4;
-}
-.o5 {
-  order: 5;
-}
-.o6 {
-  order: 6;
-}
-.o7 {
-  order: 7;
-}
-.o8 {
-  order: 8;
-}
-
-@media (min-width: 1100px) {
-  .grid {
-    display: grid;
-    grid-template-columns: 23.5rem minmax(0, 1fr);
-    gap: 4rem;
-    align-items: start;
-  }
-
-  .left,
-  .main {
-    display: block;
-    min-width: 0;
-  }
-
-  .left {
-    position: sticky;
-    top: 1rem;
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 0.75rem;
-    margin-right: -0.75rem;
-    scrollbar-width: thin;
-  }
-
-  .slotBalance {
-    border-top: 0;
-    padding-top: 0;
-  }
+.slot:nth-child(even) {
+  --mark: var(--hedge);
 }
 
 .skel {
@@ -124,7 +104,7 @@
 }
 
 .footer {
-  padding-block: 1.5rem 3rem;
+  padding-block: 1.25rem 3rem;
   border-top: 1px solid var(--rule);
   color: var(--ink-3);
   font-size: var(--step--1);

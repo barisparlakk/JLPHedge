@@ -10,22 +10,34 @@
   min-width: var(--tap);
   min-height: var(--tap);
   /* The box is 44px for touch; negative margins keep it out of the text flow. */
-  margin: calc((var(--tap) - 1.2em) / -2) calc((var(--tap) - 2.4em) / -2);
+  margin: calc((var(--tap) - 1.2em) / -2) calc((var(--tap) - 1.9em) / -2);
+  margin-left: calc((var(--tap) - 1.9em) / -2 + 0.3em);
   padding: 0;
   border: 0;
   background: none;
-  color: var(--hedge);
+  /* Inside display numerals the button must go back to the text face and a small size. */
+  font-family: var(--font-sans);
   font-size: var(--step--1);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
+  font-weight: 500;
+  font-variant-numeric: normal;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--ink-2);
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
   cursor: pointer;
   vertical-align: middle;
   position: relative;
 }
 
+.how:hover {
+  color: var(--ink);
+}
+
 .how[aria-expanded="true"] {
-  text-decoration-style: double;
+  color: var(--ink);
+  text-decoration-style: solid;
 }
 
 .popover {
@@ -105,7 +117,7 @@
   padding: 0 0.25rem;
   border: 0;
   background: none;
-  color: var(--hedge);
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;

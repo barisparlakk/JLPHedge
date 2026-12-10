@@ -1,0 +1,71 @@
+.orders {
+  min-width: 0;
+  --mark: var(--hedge);
+}
+
+.list {
+  display: grid;
+  gap: 0;
+}
+
+/* Each order carries a bar in its asset's short tint, so the line points back at the band. */
+.order {
+  padding: 0.375rem 0 0.5rem 1rem;
+  border-left: 0.5rem solid var(--tint, var(--hedge));
+  border-bottom: 1px solid var(--rule);
+}
+
+.order:last-child {
+  border-bottom: 0;
+}
+
+.order[data-asset="SOL"] {
+  --tint: var(--sh-sol);
+}
+.order[data-asset="ETH"] {
+  --tint: var(--sh-eth);
+}
+.order[data-asset="BTC"] {
+  --tint: var(--sh-btc);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  line-height: 1;
+}
+
+.verb {
+  font-size: var(--step-1);
+  color: var(--ink-2);
+}
+
+.size {
+  font-family: var(--font-num);
+  font-weight: 600;
+  font-size: clamp(2.5rem, 4.4vw, 3.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.symbol {
+  font-size: var(--step-2);
+  font-weight: 700;
+}
+
+.venue {
+  font-size: var(--step-1);
+  color: var(--ink-2);
+}
+
+.small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1.25rem;
+  margin-top: 0.25rem;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}

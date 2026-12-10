@@ -59,7 +59,8 @@ describe("coingecko server client (live mode with stubbed fetch)", () => {
       if (url.includes("page=2")) {
         return new Response(JSON.stringify(page2), { status: 200 });
       }
-      throw new Error(`Unexpected URL: ${url}`);
+      // Pages are fetched in batches of 4; pages past the end are empty.
+      return new Response(JSON.stringify([]), { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -69,12 +70,12 @@ describe("coingecko server client (live mode with stubbed fetch)", () => {
     expect(first.source.provider).toBe("CoinGecko");
     expect(first.source.endpoint).toBe("/derivatives");
     expect(first.source.cacheTtlSec).toBe(60);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4); // one batch of 4 pages
 
     // Second call should hit in-memory TTL cache with 0 additional fetches
     const second = await getDerivatives();
     expect(second.data).toHaveLength(262);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("sets truncated: true when pagination hits the 20-page safety cap", async () => {
@@ -88,6 +89,24 @@ describe("coingecko server client (live mode with stubbed fetch)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(20);
     expect(result.data).toHaveLength(20 * 250);
     expect(result.truncated).toBe(true);
+  });
+
+  it("stops paging once a full page ends below the open-interest floor", async () => {
+    // Page 1 ends at $2M OI (above the $1M floor), page 2 ends at $500k, so paging stops after the
+    // first batch of 4 and no second batch (pages 5-8) is requested; rows after page 2 are not kept.
+    const page1 = Array.from({ length: 250 }, (_, i) => ({ ...makeTicker(i), open_interest: 2_000_000 + (249 - i) * 1_000 }));
+    const page2 = Array.from({ length: 250 }, (_, i) => ({ ...makeTicker(250 + i), open_interest: 500_000 + (249 - i) * 1_000 }));
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes("page=1")) return new Response(JSON.stringify(page1), { status: 200 });
+      if (url.includes("page=2")) return new Response(JSON.stringify(page2), { status: 200 });
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getDerivatives();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(result.data).toHaveLength(500);
+    expect(result.truncated).toBeUndefined();
   });
 
   it("never leaks the CoinGecko API key in thrown errors", async () => {

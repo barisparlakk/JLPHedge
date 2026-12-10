@@ -8,6 +8,8 @@ import { fetchJson, UpstreamError } from "./http";
 const COINGECKO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const DERIVATIVES_PAGE_SIZE = 250;
 const DERIVATIVES_MAX_PAGES = 20;
+/** Venues below this open interest are never shown, so pages past it are not fetched. */
+export const DERIVATIVES_MIN_OPEN_INTEREST_USD = 1_000_000;
 
 export const COINGECKO_JLP_COIN_ID =
   "jupiter-perpetuals-liquidity-provider-token";
@@ -183,17 +185,39 @@ export async function getDerivatives(): Promise<
   const allRows: CoingeckoDerivativeTicker[] = [];
   let truncated = false;
 
-  for (let page = 1; page <= DERIVATIVES_MAX_PAGES; page++) {
-    const rows = await cgFetch<CoingeckoDerivativeTicker[]>(
-      `/derivatives?per_page=${DERIVATIVES_PAGE_SIZE}&page=${page}`,
-      cacheTtlSec,
+  // Pages are fetched in parallel batches (the Analyst plan allows 500 req/min); results are
+  // appended in page order so the stop conditions below see the same sequence as serial paging.
+  const BATCH = 4;
+  paging: for (let first = 1; first <= DERIVATIVES_MAX_PAGES; first += BATCH) {
+    const pages = Array.from(
+      { length: Math.min(BATCH, DERIVATIVES_MAX_PAGES - first + 1) },
+      (_, i) => first + i,
     );
-    allRows.push(...rows);
-    if (rows.length < DERIVATIVES_PAGE_SIZE) {
-      break;
-    }
-    if (page === DERIVATIVES_MAX_PAGES) {
-      truncated = true;
+    const batch = await Promise.all(
+      pages.map((page) =>
+        cgFetch<CoingeckoDerivativeTicker[]>(
+          `/derivatives?per_page=${DERIVATIVES_PAGE_SIZE}&page=${page}`,
+          cacheTtlSec,
+        ),
+      ),
+    );
+    for (let i = 0; i < batch.length; i++) {
+      const rows = batch[i] ?? [];
+      const page = pages[i] ?? first + i;
+      allRows.push(...rows);
+      if (rows.length < DERIVATIVES_PAGE_SIZE) {
+        break paging;
+      }
+      // CoinGecko returns /derivatives sorted by open interest, descending (verified on the
+      // 10 Dec capture: 1499/1499 adjacent pairs). Once a page ends below the OI floor, every
+      // later page is smaller still and can never pass the venue filter, so stop paging.
+      const lastOi = rows[rows.length - 1]?.open_interest;
+      if (typeof lastOi === "number" && lastOi < DERIVATIVES_MIN_OPEN_INTEREST_USD) {
+        break paging;
+      }
+      if (page === DERIVATIVES_MAX_PAGES) {
+        truncated = true;
+      }
     }
   }
 

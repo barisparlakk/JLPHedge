@@ -343,7 +343,7 @@ export function Exit({
   const uid = useId();
   const exit = model.exit;
   const cg = model.sources.find((s) => s.id === "cg-onchain-jlp")?.attribution ?? {
-    text: "Data provided by CoinGecko",
+    text: "Powered by CoinGecko API",
     href: COINGECKO_HREF,
   };
   const hasPosition = model.position.positionUsd.value > 0;

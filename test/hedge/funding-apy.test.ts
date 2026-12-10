@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import intervals from "../../fixtures/external/venue-funding-intervals.json";
 import {
   bestVenuePerAsset,
   netHedgedApy,
@@ -7,6 +8,7 @@ import {
 import {
   annualizeFundingPct,
   consensusFundingAprPct,
+  resolveVenueFundingInterval,
   venueMatrix,
   type CoinGeckoDerivativeTicker,
 } from "../../src/lib/hedge/funding";
@@ -417,6 +419,73 @@ describe("netHedgedApy (hand-computed)", () => {
   });
 });
 
+describe("dollar-settled contracts only", () => {
+  const ticker = (
+    market: string,
+    symbol: string,
+    funding_rate = 0.001,
+    open_interest = 50_000_000,
+  ): CoinGeckoDerivativeTicker => ({
+    market,
+    symbol,
+    index_id: "SOL",
+    contract_type: "perpetual",
+    funding_rate,
+    open_interest,
+    last_traded_at: 1_800_000_000,
+  });
+
+  it("drops coin-margined contracts even when they pay the most", () => {
+    const matrix = venueMatrix([
+      ticker("OKX (Futures)", "SOL-USD-SWAP", 0.01),
+      ticker("OKX (Futures)", "SOL-USDT-SWAP", 0.0016),
+      ticker("Binance (Futures)", "SOLUSD_PERP", 0.02),
+      ticker("Bybit (Futures)", "SOLUSD", 0.02),
+      ticker("Bitget Futures", "SOLUSD_CM", 0.02),
+      ticker("MEXC (Futures)", "SOL_USD", 0.02),
+      ticker("Kraken (Futures)", "PI_SOLUSD", 0.02),
+      ticker("Unknown Venue", "SOL-USD", 0.02),
+    ]);
+    expect(matrix.SOL.map((q) => q.symbol)).toEqual(["SOL-USDT-SWAP"]);
+    expect(bestVenuePerAsset(matrix).SOL?.fundingAprPct).toBeCloseTo(0.0016 * 1095, 9);
+  });
+
+  it("keeps plain USD symbols on venues that settle them in dollars", () => {
+    const matrix = venueMatrix([
+      ticker("Hyperliquid (Futures)", "SOL-USD"),
+      ticker("dYdX Chain", "SOL-USD"),
+      ticker("Paradex", "SOL-USD-PERP"),
+      ticker("Extended", "SOL-USD"),
+      ticker("Kraken (Futures)", "PF_SOLUSD"),
+      ticker("Phoenix", "SOL"),
+    ]);
+    expect(matrix.SOL).toHaveLength(6);
+  });
+
+  it("annualises Kraken's hourly rate by the hour, matching Kraken's own figures", () => {
+    for (const row of intervals.kraken.rows) {
+      expect((row.fundingRate / row.markPrice) * 100).toBeCloseTo(row.coingeckoFundingRatePct, 5);
+    }
+    const kraken = venueMatrix([ticker("Kraken (Futures)", "PF_SOLUSD", 0.0002)]).SOL[0]!;
+    expect(kraken.intervalVerified).toBe(true);
+    expect(kraken.fundingAprPct).toBeCloseTo(0.0002 * 8760, 9);
+  });
+
+  it("marks an interval verified only when the venue's own API confirms it", () => {
+    for (const [market, v] of Object.entries(intervals.intervalHours)) {
+      expect(resolveVenueFundingInterval(market)).toMatchObject({ hours: v.hours, verified: true });
+    }
+  });
+
+  it("lists one contract per venue, the one with the most open interest", () => {
+    const usdt = ticker("Binance (Futures)", "SOLUSDT", 0.002, 590_000_000);
+    const usdc = ticker("Binance (Futures)", "SOLUSDC", 0.007, 103_000_000);
+    for (const order of [[usdt, usdc], [usdc, usdt]]) {
+      expect(venueMatrix(order).SOL.map((q) => q.symbol)).toEqual(["SOLUSDT"]);
+    }
+  });
+});
+
 describe("dYdX interval flag and consensus funding", () => {
   const now = 1_800_000_000;
   const base = {
@@ -441,11 +510,11 @@ describe("dYdX interval flag and consensus funding", () => {
       funding_rate: 0.01,
       open_interest: 300_000_000,
     },
-    // Binance 8h is listed but unverified: excluded from the consensus, still eligible as best venue
+    // Deribit 8h is listed but unverified: excluded from the consensus, still eligible as best venue
     {
       ...base,
-      market: "Binance (Futures)",
-      symbol: "SOLUSDT",
+      market: "Deribit",
+      symbol: "SOL_USDC-PERPETUAL",
       funding_rate: 0.02,
       open_interest: 900_000_000,
     },

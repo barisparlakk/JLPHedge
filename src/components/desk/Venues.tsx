@@ -29,7 +29,7 @@ export function Venues({
   const [showAll, setShowAll] = useState(false);
   const uid = useId();
   const attribution = model.sources.find((s) => s.id === "cg-derivatives")?.attribution ?? {
-    text: "Data provided by CoinGecko",
+    text: "Powered by CoinGecko API",
     href: COINGECKO_HREF,
   };
 
@@ -194,6 +194,7 @@ export function Venues({
                             {r.isBest && (
                               <span className={`${shared.tag} ${shared.tagBest}`}>Best</span>
                             )}
+                            <span className={styles.contract}>{r.symbol}</span>
                           </span>
                         </label>
                       </td>
@@ -258,7 +259,9 @@ export function Venues({
             "Best" marks the highest net yield among venues whose funding interval is known; the
             others are assumed at 8h. Net yield if used is the whole-position yield on capital with
             this venue standing in for {asset} and the other legs unchanged. Basis is the
-            perpetual's premium to spot; intervals marked "standard, not checked" are the usual 8
+            perpetual's premium to spot. Only dollar-settled contracts are listed, the deepest one
+            per venue: a coin-margined short is backed by {asset} itself, which would add back the
+            exposure you are hedging. Intervals marked "standard, not checked" are the usual 8
             hours without venue confirmation.
           </p>
         </Tabs>

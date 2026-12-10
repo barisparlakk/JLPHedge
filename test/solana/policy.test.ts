@@ -17,15 +17,15 @@ const policy: HedgePolicy = {
   hedgeRatio: 1,
   bandPct: 0.05,
   legs: [
-    { symbol: "SOL", tokens: 1204.5, venue: "Hyperliquid" },
-    { symbol: "ETH", tokens: 12.3, venue: "Hyperliquid" },
+    { symbol: "SOL", tokens: 1204.5, venue: "Hyperliquid", contract: "SOL-USD" },
+    { symbol: "ETH", tokens: 12.3, venue: "Hyperliquid", contract: "ETH-USD" },
   ],
 };
 
 describe("canonicalJson", () => {
   it("is independent of key order, at any depth", () => {
     const reordered = {
-      legs: policy.legs.map((l) => ({ venue: l.venue, tokens: l.tokens, symbol: l.symbol })),
+      legs: policy.legs.map((l) => ({ contract: l.contract, venue: l.venue, tokens: l.tokens, symbol: l.symbol })),
       bandPct: 0.05,
       hedgeRatio: 1,
       jlpAmount: 3000,
@@ -82,7 +82,7 @@ describe("policyMessage and memoText", () => {
     const small: HedgePolicy = {
       ...policy,
       navUsd: 3.3217,
-      legs: [{ symbol: "BTC", tokens: 0.0714, venue: "Hyperliquid" }],
+      legs: [{ symbol: "BTC", tokens: 0.0714, venue: "Hyperliquid", contract: "BTC-USD" }],
     };
     const msg = policyMessage(small, "abc");
     expect(msg).toContain("Short 0.0714 BTC on Hyperliquid");

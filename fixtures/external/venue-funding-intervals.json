@@ -1,0 +1,79 @@
+{
+  "capturedAt": "2026-12-10T22:20:00Z",
+  "note": "Funding intervals read from each venue's public API for the SOL, ETH and BTC USDT perpetuals.",
+  "intervalHours": {
+    "Binance (Futures)": {
+      "hours": 8,
+      "assets": [
+        "SOL",
+        "ETH",
+        "BTC"
+      ],
+      "url": "https://fapi.binance.com/fapi/v1/fundingInfo"
+    },
+    "Bybit (Futures)": {
+      "hours": 8,
+      "assets": [
+        "SOL",
+        "ETH",
+        "BTC"
+      ],
+      "url": "https://api.bybit.com/v5/market/tickers"
+    },
+    "Gate (Futures)": {
+      "hours": 8,
+      "assets": [
+        "SOL",
+        "ETH",
+        "BTC"
+      ],
+      "url": "https://api.gateio.ws/api/v4/futures/usdt/contracts"
+    },
+    "Bitget Futures": {
+      "hours": 8,
+      "assets": [
+        "SOL",
+        "ETH",
+        "BTC"
+      ],
+      "url": "https://api.bitget.com/api/v2/mix/market/current-fund-rate"
+    },
+    "KuCoin Futures": {
+      "hours": 8,
+      "assets": [
+        "SOL",
+        "ETH",
+        "BTC"
+      ],
+      "url": "https://api-futures.kucoin.com/api/v1/funding-rate"
+    },
+    "MEXC (Futures)": {
+      "hours": 8,
+      "assets": [
+        "SOL",
+        "ETH",
+        "BTC"
+      ],
+      "url": "https://contract.mexc.com/api/v1/contract/funding_rate"
+    }
+  },
+  "kraken": {
+    "url": "https://futures.kraken.com/derivatives/api/v3/tickers",
+    "hours": 1,
+    "note": "fundingRate is USD per contract per hour; divided by markPrice and times 100 it equals the CoinGecko funding_rate.",
+    "rows": [
+      {
+        "symbol": "PF_SOLUSD",
+        "fundingRate": 0.0001249788475,
+        "markPrice": 58.7497681827,
+        "coingeckoFundingRatePct": 0.0002124045674711081
+      },
+      {
+        "symbol": "PF_ETHUSD",
+        "fundingRate": 0.0100757361665,
+        "markPrice": 1461.18523066194,
+        "coingeckoFundingRatePct": 0.0006894106169346561
+      }
+    ]
+  }
+}

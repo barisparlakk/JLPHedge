@@ -45,7 +45,7 @@ export function Header({
   const fixture = model?.meta.mode === "fixture";
   const cg = model?.sources.find((s) => s.provider === "CoinGecko" && s.attribution)
     ?.attribution ?? {
-    text: "Data provided by CoinGecko",
+    text: "Powered by CoinGecko API",
     href: COINGECKO_HREF,
   };
 

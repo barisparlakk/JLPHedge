@@ -328,7 +328,7 @@ describe("buildDeskModel from real fixtures", () => {
     for (const source of model.sources) {
       if (source.provider === "CoinGecko") {
         expect(source.attribution).toEqual({
-          text: "Data provided by CoinGecko",
+          text: "Powered by CoinGecko API",
           href: "https://www.coingecko.com/en/api?utm_source=jlphedge&utm_medium=referral",
         });
       } else {

@@ -20,9 +20,9 @@ const SAMPLE_POLICY: HedgePolicy = {
   hedgeRatio: 1,
   bandPct: 0.05,
   legs: [
-    { symbol: "SOL", tokens: 1204.5, venue: "Hyperliquid" },
-    { symbol: "ETH", tokens: 12.3, venue: "Hyperliquid" },
-    { symbol: "BTC", tokens: 0.41, venue: "Hyperliquid" },
+    { symbol: "SOL", tokens: 1204.5, venue: "Hyperliquid", contract: "SOL-USD" },
+    { symbol: "ETH", tokens: 12.3, venue: "Hyperliquid", contract: "ETH-USD" },
+    { symbol: "BTC", tokens: 0.41, venue: "Hyperliquid", contract: "BTC-USD" },
   ],
 };
 

@@ -1,7 +1,7 @@
 import "server-only";
 
 export const COINGECKO_ATTRIBUTION = {
-  text: "Data provided by CoinGecko",
+  text: "Powered by CoinGecko API",
   href: "https://www.coingecko.com/en/api?utm_source=jlphedge&utm_medium=referral",
 } as const;
 

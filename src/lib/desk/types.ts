@@ -106,6 +106,8 @@ export interface TicketLine {
   naiveNotionalUsd: Figure;
   /** CoinGecko market name */
   venue: string;
+  /** The venue's contract, e.g. "SOL-USDT-SWAP". Empty when no venue is loaded. */
+  contract: string;
   fundingAprPct: Figure;
   intervalHours: number;
   intervalAssumed: boolean;

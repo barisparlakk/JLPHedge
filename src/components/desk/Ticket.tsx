@@ -19,7 +19,12 @@ function buildPolicy(model: DeskModel, inputs: DeskInputs): HedgePolicy {
     jlpAmount: inputs.jlpAmount,
     hedgeRatio: inputs.hedgeRatio,
     bandPct: inputs.bandPct,
-    legs: model.ticket.map((l) => ({ symbol: l.symbol, tokens: l.tokens.value, venue: l.venue })),
+    legs: model.ticket.map((l) => ({
+      symbol: l.symbol,
+      tokens: l.tokens.value,
+      venue: l.venue,
+      contract: l.contract,
+    })),
   };
 }
 

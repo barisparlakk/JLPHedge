@@ -88,6 +88,13 @@
   gap: 0.125rem 0;
 }
 
+.contract {
+  flex-basis: 100%;
+  font-size: var(--step--2);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
 .intervalCell {
   color: var(--ink-3);
   font-size: var(--step--2);

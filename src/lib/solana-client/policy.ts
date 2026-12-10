@@ -11,7 +11,7 @@ export type HedgePolicy = {
   hedgeRatio: number;
   /** Rebalance band as a fraction, the same unit as DeskInputs.bandPct: 0.05 means 5%. */
   bandPct: number;
-  legs: Array<{ symbol: "SOL" | "ETH" | "BTC"; tokens: number; venue: string }>;
+  legs: Array<{ symbol: "SOL" | "ETH" | "BTC"; tokens: number; venue: string; contract: string }>;
 };
 
 function normalize(value: unknown): unknown {
@@ -73,7 +73,7 @@ export function policyMessage(policy: HedgePolicy, hash: string): string {
     `Hedge ratio: ${pct(policy.hedgeRatio)}`,
     ...policy.legs.map(
       (leg) =>
-        `Short ${NUMBER_FORMAT.format(leg.tokens)} ${leg.symbol} on ${leg.venue}`,
+        `Short ${NUMBER_FORMAT.format(leg.tokens)} ${leg.symbol} on ${leg.venue}, contract ${leg.contract}`,
     ),
     `Rebalance band: ${pct(policy.bandPct)}`,
     "This signature costs nothing and moves no funds.",

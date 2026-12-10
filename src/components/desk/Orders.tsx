@@ -52,6 +52,7 @@ export function Orders({
                     <span className={styles.size}>{size}</span>
                     <span className={styles.symbol}>{l.symbol}</span>
                     {venue ? <span className={styles.venue}>on {venue}</span> : null}
+                    {l.contract ? <span className={styles.contract}>{l.contract}</span> : null}
                   </p>
                   <How figure={l.tokens} label={`${l.symbol} short size`} />
                 </div>

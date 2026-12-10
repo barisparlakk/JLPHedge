@@ -271,7 +271,7 @@ export function History({
   const uid = useId();
   const d = model.decomposition;
   const cg = model.sources.find((s) => s.id === "cg-market-chart")?.attribution ?? {
-    text: "Data provided by CoinGecko",
+    text: "Powered by CoinGecko API",
     href: COINGECKO_HREF,
   };
 

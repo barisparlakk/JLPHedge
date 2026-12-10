@@ -75,7 +75,7 @@ const MIN_ALIGNED_DAYS = 62;
 const START_REASON =
   "CoinGecko's JLP market-cap series starts 9 Apr 2025, so the fee share can't be measured earlier";
 const COINGECKO_ATTRIBUTION = {
-  text: "Data provided by CoinGecko",
+  text: "Powered by CoinGecko API",
   href: "https://www.coingecko.com/en/api?utm_source=jlphedge&utm_medium=referral",
 } as const;
 /** Mints CoinGecko's /simple/price quotes in the pool route (SOL, ETH, BTC, USDC, USDT). */
@@ -838,6 +838,7 @@ export function buildDeskModel(
       notionalUsd: fig(leg.shortUsd, "usd", POOL_IDS, true, "hedge_size"),
       naiveNotionalUsd: fig(leg.naiveShortUsd, "usd", POOL_IDS, true, "naive_hedge"),
       venue: quote?.market ?? "",
+      contract: quote?.symbol ?? "",
       fundingAprPct: fig(quote?.fundingAprPct ?? 0, "pct", venueIds, true, "funding_apr"),
       intervalHours: quote?.intervalHours ?? 0,
       intervalAssumed: quote?.intervalAssumed ?? true,

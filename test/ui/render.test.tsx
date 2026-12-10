@@ -92,7 +92,7 @@ describe("desk sections render from the fixture model", () => {
     }
     expect(html).toContain("Snapshot from 10 Dec 2026");
     expect(html).not.toContain("Updated ");
-    expect(html).toContain("Data provided by CoinGecko");
+    expect(html).toContain("Powered by CoinGecko API");
     expect(html).toContain("Signing is free and moves no funds");
     expect(html).toContain("Sign this policy");
     expect(html).toContain("https://faucet.solana.com");
@@ -101,7 +101,7 @@ describe("desk sections render from the fixture model", () => {
   it("leads with the net yield as one numeral and sets it against the unhedged yield and replay", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toMatch(/>22\.7%<\/p>/);
+    expect(html).toMatch(/>25\.1%<\/p>/);
     expect(html).toContain("net yield on capital");
     expect(html).toContain("vs 20.8% unhedged");
     expect(html).toContain("Past year, replayed:");
@@ -116,8 +116,8 @@ describe("desk sections render from the fixture model", () => {
   it("typesets each short order with its size apart from the words around it", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toMatch(/Short<\/span><span[^>]*>255<\/span><span[^>]*>SOL<\/span><span[^>]*>on Binance<\/span>/);
-    expect(orderParts(model.ticket[0]!)).toEqual({ size: "255", venue: "Binance" });
+    expect(html).toMatch(/Short<\/span><span[^>]*>255<\/span><span[^>]*>SOL<\/span><span[^>]*>on Kraken<\/span><span[^>]*>PF_SOLUSD<\/span>/);
+    expect(orderParts(model.ticket[0]!)).toEqual({ size: "255", venue: "Kraken" });
     expect(orderParts({ ...model.ticket[0]!, text: "Short 255 SOL" })).toEqual({
       size: "255",
       venue: "",

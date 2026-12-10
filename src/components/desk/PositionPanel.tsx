@@ -301,7 +301,7 @@ function HoldersSource({
       </ul>
       <p className={styles.holdersAttr}>
         <a href={COINGECKO_HREF} target="_blank" rel="noreferrer">
-          Data provided by CoinGecko
+          Powered by CoinGecko API
         </a>
         {data.mode === "fixture" ? ", from the snapshot." : "."}
       </p>

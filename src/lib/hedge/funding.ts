@@ -37,6 +37,7 @@ export interface ResolvedVenueFundingInterval {
  * Verified hourly venues:
  * - `Hyperliquid (Futures)`: CoinGecko shows its 0.00125% baseline (= 0.01%/8h ÷ 8), matching Hyperliquid hourly funding.
  * - `Pacifica`: https://pacifica.gitbook.io/docs/trading-on-pacifica/funding-rates
+ * - `Kraken (Futures)`: PF_ contracts pay hourly; Kraken's absolute rate over mark matches CoinGecko's figure
  * - `Phoenix`: https://solanacompass.com/trading/perps/funding-rates and Solflare Perps docs
  *
  * Assumed (excluded from best-venue selection and from the consensus):
@@ -45,7 +46,9 @@ export interface ResolvedVenueFundingInterval {
  *
  * 8-hour venues:
  * - `OKX (Futures)`: verified directly against OKX public funding API (`fixtures/external/okx-funding-btc.json`)
- * - Other major CEXes default to 8h with `verified: false` until verified per-contract.
+ * - Binance, Bybit, Bitget, Gate, KuCoin, MEXC: each venue's public API reports 8h for its SOL, ETH and
+ *   BTC USDT contracts (`fixtures/external/venue-funding-intervals.json`)
+ * - Deribit: kept at 8h with `verified: false`.
  */
 export const VENUE_FUNDING_INTERVAL_HOURS: Readonly<
   Record<string, VenueFundingIntervalEntry>
@@ -68,6 +71,12 @@ export const VENUE_FUNDING_INTERVAL_HOURS: Readonly<
     source:
       "https://solanacompass.com/trading/perps/funding-rates and Solflare Perps docs",
   },
+  "Kraken (Futures)": {
+    hours: 1,
+    verified: true,
+    source:
+      "futures.kraken.com: hourly rate over mark price equals CoinGecko's figure (fixtures/external/venue-funding-intervals.json)",
+  },
   "dYdX Chain": {
     hours: 1,
     verified: false,
@@ -86,40 +95,35 @@ export const VENUE_FUNDING_INTERVAL_HOURS: Readonly<
   },
   "Binance (Futures)": {
     hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
+    verified: true,
+    source: "fapi.binance.com/fapi/v1/fundingInfo (fixtures/external/venue-funding-intervals.json)",
   },
   "Bybit (Futures)": {
     hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
+    verified: true,
+    source: "api.bybit.com/v5/market/tickers (fixtures/external/venue-funding-intervals.json)",
   },
   "Gate (Futures)": {
     hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
+    verified: true,
+    source: "api.gateio.ws/api/v4/futures/usdt/contracts (fixtures/external/venue-funding-intervals.json)",
   },
   "Bitget Futures": {
     hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
+    verified: true,
+    source: "api.bitget.com/api/v2/mix/market/current-fund-rate (fixtures/external/venue-funding-intervals.json)",
   },
   "KuCoin Futures": {
     hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
+    verified: true,
+    source: "api-futures.kucoin.com/api/v1/funding-rate (fixtures/external/venue-funding-intervals.json)",
   },
   "MEXC (Futures)": {
     hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
+    verified: true,
+    source: "contract.mexc.com/api/v1/contract/funding_rate (fixtures/external/venue-funding-intervals.json)",
   },
   Deribit: {
-    hours: 8,
-    verified: false,
-    source: "Standard 8h perpetual funding interval (unverified per contract)",
-  },
-  "Kraken (Futures)": {
     hours: 8,
     verified: false,
     source: "Standard 8h perpetual funding interval (unverified per contract)",
@@ -216,19 +220,32 @@ const HEDGE_INDEX_IDS: ReadonlySet<string> = new Set<HedgeAssetSymbol>([
   "BTC",
 ]);
 
-// Matches USD-margined contract symbols referencing USDT, USDC, or USD (not USD1/USDG/ETHBTC/PERP-only).
-const USD_MARGINED_SYMBOL_RE = /(?:USDT|USDC|USD)(?![A-Z0-9])/i;
+// Contracts margined and settled in a dollar stablecoin name it in the symbol.
+const STABLE_MARGINED_SYMBOL_RE = /(?:USDT|USDC)(?![A-Z0-9])/i;
+
+// A plain "USD" symbol is ambiguous: on OKX, Binance, Bybit, MEXC and others it is the inverse
+// contract, margined and settled in the coin itself. SOL collateral would add back the SOL exposure
+// the short is meant to remove, so a plain USD symbol only counts on venues whose USD perps are
+// dollar-settled. Anything not listed here is left out.
+const DOLLAR_SETTLED_USD_SYMBOLS: Readonly<Record<string, RegExp>> = {
+  "Hyperliquid (Futures)": /^[A-Z]+-USD$/i,
+  "dYdX Chain": /^[A-Z]+-USD$/i,
+  Paradex: /^[A-Z]+-USD-PERP$/i,
+  Extended: /^[A-Z]+-USD$/i,
+  // PF_ is Kraken's linear multi-collateral line; PI_ is the inverse one.
+  "Kraken (Futures)": /^PF_[A-Z]+USD$/i,
+};
 
 // Venues whose perps are all USDC-margined but are listed by CoinGecko under the bare asset
 // symbol ("BTC", "ETH"). Phoenix settles every perp in USDC (https://www.phoenix.trade).
 const BARE_SYMBOL_USD_MARGINED_MARKETS: ReadonlySet<string> = new Set(["Phoenix"]);
 
 function isUsdMarginedTicker(market: string | undefined, symbol: string): boolean {
-  if (USD_MARGINED_SYMBOL_RE.test(symbol)) return true;
+  if (STABLE_MARGINED_SYMBOL_RE.test(symbol)) return true;
+  if (market === undefined) return false;
+  if (DOLLAR_SETTLED_USD_SYMBOLS[market]?.test(symbol)) return true;
   return (
-    market !== undefined &&
-    BARE_SYMBOL_USD_MARGINED_MARKETS.has(market) &&
-    HEDGE_INDEX_IDS.has(symbol.toUpperCase())
+    BARE_SYMBOL_USD_MARGINED_MARKETS.has(market) && HEDGE_INDEX_IDS.has(symbol.toUpperCase())
   );
 }
 
@@ -241,9 +258,11 @@ const ONE_DAY_SEC = 86_400;
  * Filters applied:
  * 1. `contract_type === "perpetual"`
  * 2. `index_id` in `{SOL, ETH, BTC}`
- * 3. USD-margined symbols containing `USDT`, `USDC`, or `USD`
+ * 3. Dollar-settled contracts only: `USDT` or `USDC` symbols, plus plain `USD` symbols on venues known
+ *    to settle them in dollars. Inverse (coin-margined) contracts are dropped.
  * 4. Non-null finite `funding_rate` and `open_interest >= minOpenInterestUsd`
  * 5. Fresh `last_traded_at` within 24 hours (86,400s) of the maximum `last_traded_at` in the payload
+ * 6. One contract per venue and asset: the one with the most open interest
  *
  * Sorted by `fundingAprPct` descending (shorts receive positive funding), breaking ties by
  * `openInterestUsd` descending.
@@ -331,8 +350,10 @@ export function venueMatrix(
       lastTradedAt: ticker.last_traded_at,
     };
 
-    const asset = ticker.index_id as HedgeAssetSymbol;
-    result[asset].push(quote);
+    const quotes = result[ticker.index_id as HedgeAssetSymbol];
+    const sameVenue = quotes.findIndex((q) => q.market === quote.market);
+    if (sameVenue === -1) quotes.push(quote);
+    else if (quote.openInterestUsd > quotes[sameVenue]!.openInterestUsd) quotes[sameVenue] = quote;
   }
 
   for (const asset of ["SOL", "ETH", "BTC"] as const) {

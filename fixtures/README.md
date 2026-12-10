@@ -1,7 +1,8 @@
 # Fixtures
 
 Real responses captured on 10 Dec 2026 (~07:53–08:10 UTC, mainnet slot 479722574) through a server-side probe. They are used by
-unit tests and by `FIXTURE_MODE=1` for offline development. Nothing here is synthetic.
+unit tests and by `FIXTURE_MODE=1` for offline development. Nothing here is synthetic. (The only made-up value in snapshot mode is the
+example wallet balance in `src/lib/server/solana.ts`, which the page labels as an example.)
 
 | File | Source |
 |---|---|

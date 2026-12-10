@@ -172,7 +172,7 @@ function WalletSource({ onAmount, active }: { onAmount: (jlp: number) => void; a
             {balance.uiAmount && balance.uiAmount > 0
               ? `Holds ${plain(balance.uiAmount, 2)} JLP. The amount below now uses it.`
               : "This wallet holds no JLP. Pick a top holder or type an amount."}
-            {balance.mode === "fixture" ? " Balance is from the snapshot." : ""}
+            {balance.mode === "fixture" ? " This is an example balance: snapshot mode does not read wallets." : ""}
           </p>
         )}
         {balance.status === "error" && (

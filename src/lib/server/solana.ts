@@ -15,6 +15,7 @@ import { readFixtureJson } from "./fixtures";
 import { fetchJson, UpstreamError } from "./http";
 
 const SNAPSHOT_TTL_MS = 10_000;
+// Example balance for offline use. Not a real wallet; the UI labels it as an example.
 const FIXTURE_JLP_AMOUNT_RAW = "12345678901";
 const FIXTURE_JLP_UI_AMOUNT = 12345.678901;
 

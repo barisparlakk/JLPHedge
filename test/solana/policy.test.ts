@@ -15,7 +15,7 @@ const policy: HedgePolicy = {
   navUsd: 10000.1234567,
   jlpAmount: 3000,
   hedgeRatio: 1,
-  bandPct: 5,
+  bandPct: 0.05,
   legs: [
     { symbol: "SOL", tokens: 1204.5, venue: "Hyperliquid" },
     { symbol: "ETH", tokens: 12.3, venue: "Hyperliquid" },
@@ -26,7 +26,7 @@ describe("canonicalJson", () => {
   it("is independent of key order, at any depth", () => {
     const reordered = {
       legs: policy.legs.map((l) => ({ venue: l.venue, tokens: l.tokens, symbol: l.symbol })),
-      bandPct: 5,
+      bandPct: 0.05,
       hedgeRatio: 1,
       jlpAmount: 3000,
       navUsd: policy.navUsd,

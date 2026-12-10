@@ -18,7 +18,7 @@ const SAMPLE_POLICY: HedgePolicy = {
   navUsd: 10000,
   jlpAmount: 3000,
   hedgeRatio: 1,
-  bandPct: 5,
+  bandPct: 0.05,
   legs: [
     { symbol: "SOL", tokens: 1204.5, venue: "Hyperliquid" },
     { symbol: "ETH", tokens: 12.3, venue: "Hyperliquid" },

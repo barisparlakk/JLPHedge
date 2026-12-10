@@ -9,7 +9,7 @@ export type HedgePolicy = {
   jlpAmount: number;
   /** Fraction of the delta that is hedged: 1 means 100%. */
   hedgeRatio: number;
-  /** Rebalance band as a percent number: 5 means 5%. */
+  /** Rebalance band as a fraction, the same unit as DeskInputs.bandPct: 0.05 means 5%. */
   bandPct: number;
   legs: Array<{ symbol: "SOL" | "ETH" | "BTC"; tokens: number; venue: string }>;
 };
@@ -75,8 +75,7 @@ export function policyMessage(policy: HedgePolicy, hash: string): string {
       (leg) =>
         `Short ${NUMBER_FORMAT.format(leg.tokens)} ${leg.symbol} on ${leg.venue}`,
     ),
-    // bandPct is stored as a percent number (5 = 5%).
-    `Rebalance band: ${Number(policy.bandPct.toFixed(2))}%`,
+    `Rebalance band: ${pct(policy.bandPct)}`,
     "This signature costs nothing and moves no funds.",
   ];
   return lines.join("\n");

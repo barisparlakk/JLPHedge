@@ -28,7 +28,7 @@ const APR_OPTIONS: Array<{ id: AprSource; label: string; detail: string }> = [
     id: "trailing_30d",
     label: "Last 30 days",
     detail:
-      "Daily fee revenue for the past 30 days, annualised on today's pool size. Our calculation from DeFiLlama data.",
+      "Each day's fee revenue over that day's pool size, averaged over the past 30 days and annualised. Our calculation from DeFiLlama and CoinGecko data.",
   },
   {
     id: "trailing_7d",

@@ -6,7 +6,7 @@ JLP is the liquidity token behind Jupiter Perps. Holding it earns trading fees, 
 
 **Live: [jlphedge.vercel.app](https://jlphedge.vercel.app)**
 
-It places no trades and holds no funds.
+It places no trades and holds no funds. Built from scratch during the hackathon: the first commit is from 10 Dec 2026.
 
 ## Screenshots
 
@@ -46,7 +46,7 @@ Coingecko data drives the yield, the venue choice and the history. All calls go 
 | `/onchain/networks/solana/tokens/{address}/pools` and `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Whether DEX liquidity can absorb your exit: JLP pools, their depth and volume, and a week of hourly prices against NAV |
 | `/onchain/networks/solana/tokens/{address}/top_holders` | Real JLP holders you can load with one click |
 
-Coingecko's funding rate is per venue interval and the interval is not in the response, so JLPHedge keeps a table of known intervals and marks the rest as assumed. Assumed venues are listed but never picked as best. Net yield, betas, the return split and the replay are our own calculations, not Coingecko fields. Data provided by [CoinGecko](https://www.coingecko.com/en/api).
+Coingecko's funding rate is per venue interval and the interval is not in the response, so JLPHedge keeps a table of known intervals and marks the rest as assumed. Assumed venues are listed but never picked as best. Only dollar-settled contracts are used: a coin-margined short is backed by the coin itself, which would add back the exposure being hedged. Net yield, betas, the return split and the replay are our own calculations, not Coingecko fields. Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
 ## How Solana is used
 

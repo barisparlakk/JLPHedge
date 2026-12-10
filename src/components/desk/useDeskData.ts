@@ -10,6 +10,7 @@ const ROUTES: Record<PayloadKey, string> = {
   derivatives: "/api/market/derivatives",
   history: "/api/market/history?days=all",
   jlp: "/api/market/jlp",
+  funding: "/api/market/funding-history",
 };
 
 const KEYS = Object.keys(ROUTES) as PayloadKey[];
@@ -27,7 +28,13 @@ export interface DeskData {
   reload: (keys?: PayloadKey[]) => void;
 }
 
-const EMPTY: DeskPayloads = { pool: null, derivatives: null, history: null, jlp: null };
+const EMPTY: DeskPayloads = {
+  pool: null,
+  derivatives: null,
+  history: null,
+  jlp: null,
+  funding: null,
+};
 
 async function load(
   key: PayloadKey,

@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import { GET as getHealth } from "../../src/app/api/health/route";
 import { GET as getDerivativesRoute } from "../../src/app/api/market/derivatives/route";
+import { GET as getFundingHistoryRoute } from "../../src/app/api/market/funding-history/route";
 import { GET as getHistoryRoute } from "../../src/app/api/market/history/route";
 import { GET as getMarketJlpRoute } from "../../src/app/api/market/jlp/route";
 import { GET as getPoolRoute } from "../../src/app/api/pool/route";
@@ -177,6 +178,35 @@ describe("route handlers in FIXTURE_MODE=1", () => {
     expect(body.ohlcv).toHaveLength(168);
     expect(body.sources.length).toBe(3);
     expect(body.attribution).toEqual(COINGECKO_ATTRIBUTION);
+  });
+
+  it("GET /api/market/funding-history returns 610 days of SOL/ETH/BTC daily Hyperliquid funding", async () => {
+    const res = await getFundingHistoryRoute();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("s-maxage=21600");
+
+    const body = (await res.json()) as {
+      mode: string;
+      capturedAt: string;
+      venue: string;
+      from: string;
+      through: string;
+      days: Record<"SOL" | "ETH" | "BTC", Record<string, number>>;
+      topUpFailed?: boolean;
+      sources: Array<{ provider: string; endpoint: string }>;
+    };
+
+    expect(body.mode).toBe("fixture");
+    expect(body.capturedAt).toBe(FIXTURE_CAPTURED_AT);
+    expect(body.venue).toBe("Hyperliquid");
+    expect(body.from).toBe("2025-04-09");
+    expect(body.through).toBe("2026-12-09");
+    expect(body.topUpFailed).toBeUndefined();
+    expect(Object.keys(body.days.SOL)).toHaveLength(610);
+    expect(Object.keys(body.days.ETH)).toHaveLength(610);
+    expect(Object.keys(body.days.BTC)).toHaveLength(610);
+    expect(body.sources).toHaveLength(1);
+    expect(body.sources[0]!.provider).toBe("Hyperliquid");
   });
 
   it("GET /api/wallet/[address]/jlp returns fixture balance for valid address and 400 for invalid address", async () => {

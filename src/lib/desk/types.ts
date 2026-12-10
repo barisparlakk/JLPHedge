@@ -64,12 +64,13 @@ export const DEFAULT_INPUTS: DeskInputs = {
   decompositionWindow: 365,
 };
 
-/** Raw JSON of the 4 routes: /api/pool, /api/market/derivatives, /api/market/history?days=all, /api/market/jlp. */
+/** Raw JSON of the data routes: /api/pool, /api/market/derivatives, /api/market/history?days=all, /api/market/jlp, /api/market/funding-history. */
 export interface DeskPayloads {
   pool: unknown;
   derivatives: unknown;
   history: unknown;
   jlp: unknown;
+  funding?: unknown;
 }
 
 export interface DeskAsset {

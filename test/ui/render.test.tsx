@@ -75,7 +75,7 @@ describe("desk sections render from the fixture model", () => {
     expectClean(html);
     for (const heading of [
       "Your position",
-      "Net yield after funding",
+      "Net yield, current rate",
       "The balance",
       "Hedge ticket",
       "Net yield, line by line",
@@ -88,17 +88,22 @@ describe("desk sections render from the fixture model", () => {
       expect(html, heading).toContain(heading);
     }
     expect(html).toContain("Snapshot from 10 Dec 2026");
+    expect(html).not.toContain("Updated ");
     expect(html).toContain("Data provided by CoinGecko");
     expect(html).toContain("Signing is free and moves no funds");
     expect(html).toContain("Sign this policy");
   });
 
-  it("leads with the net yield as one numeral and sets it against the unhedged yield", () => {
+  it("leads with the net yield as one numeral and sets it against the unhedged yield and replay", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toMatch(/>25\.3%<\/p>/);
+    expect(html).toMatch(/>22\.7%<\/p>/);
     expect(html).toContain("net yield on capital");
-    expect(html).toContain("vs 23.9% unhedged");
+    expect(html).toContain("vs 20.8% unhedged");
+    expect(html).toContain("Past year, replayed:");
+    expect(html).toContain(">9.1%<");
+    expect(html).not.toContain("removes the price risk");
+    expect(html).toContain("offsets SOL, ETH and BTC price moves");
   });
 
   it("typesets each short order with its size apart from the words around it", () => {
@@ -195,6 +200,7 @@ describe("extremes and degraded data", () => {
     expect(model.meta.available.history).toBe(false);
     const html = renderAll(model, DEFAULT_INPUTS);
     expectClean(html);
+    expect(html).not.toContain("Past year, replayed:");
     expect(html).toContain("Price and fee history did not load");
     expect(html).toContain("The band backtest is not available");
   });

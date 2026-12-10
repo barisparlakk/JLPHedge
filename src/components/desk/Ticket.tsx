@@ -2,10 +2,10 @@
 
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { DeskInputs, DeskModel } from "../../lib/desk";
+import type { AprSource, DeskInputs, DeskModel } from "../../lib/desk";
 import { useDevnetMemo, useSignPolicy, type HedgePolicy } from "../../lib/solana-client";
 import { Num } from "./How";
-import { money, moneySigned, percent } from "./fmt";
+import { money, moneySigned, percent, percentSigned } from "./fmt";
 import shared from "./shared.module.css";
 import styles from "./Ticket.module.css";
 
@@ -207,15 +207,22 @@ export function SignPolicy({ model, inputs }: { model: DeskModel; inputs: DeskIn
   );
 }
 
+const PERIOD_PHRASE: Record<AprSource, string> = {
+  trailing_7d: "the last 7 days' fees",
+  trailing_30d: "the last 30 days' fees",
+  trailing_365d: "the last 365 days' fees",
+  jupiter_weekly: "Jupiter's weekly fee rate",
+};
+
 /** Card 2: Compact DeFi APY breakdown financial ledger. */
 export function Ticket({ model, inputs }: { model: DeskModel; inputs?: DeskInputs }) {
   const apy = model.apy;
   const headingId = useId();
-  const delta = apy.netApyOnCapitalPct.value - apy.unhedgedApyPct.value;
   const leverage = inputs?.leverage ?? 3;
   const posUsd = model.position.positionUsd.value || 1;
   const fundingPct = (apy.fundingUsd.value / posUsd) * 100;
   const costPct = (apy.tradingCostUsd.value / posUsd) * 100;
+  const periodPhrase = PERIOD_PHRASE[apy.aprSourceUsed];
 
   return (
     <section className={shared.card} aria-labelledby={headingId}>
@@ -314,10 +321,21 @@ export function Ticket({ model, inputs }: { model: DeskModel; inputs?: DeskInput
       </div>
 
       <p className={shared.note}>
-        {delta >= 0
-          ? `The hedge adds ${percent(delta, 1)} a year on capital compared with holding JLP unhedged, `
-          : `The hedge costs ${percent(-delta, 1)} a year on capital compared with holding JLP unhedged, `}
-        and removes the price risk. Funding is today's rate; it changes.
+        This current rate assumes {periodPhrase} and today's funding continue while the hedge
+        offsets SOL, ETH and BTC price moves.{" "}
+        {apy.replay ? (
+          <>
+            It leaves out traders' wins and losses against the pool, which moved JLP by{" "}
+            <Num
+              figure={apy.replay.residualPct}
+              text={percentSigned(apy.replay.residualPct.value, 1)}
+              label="trader PnL residual"
+            />{" "}
+            over the past year.
+          </>
+        ) : (
+          "It leaves out traders' wins and losses against the pool, which also move JLP."
+        )}
       </p>
     </section>
   );

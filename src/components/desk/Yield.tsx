@@ -23,18 +23,32 @@ export function YieldHero({ model }: { model: DeskModel }) {
       <div className={`${styles.kpi} ${styles.kpiFeatured}`}>
         <div className={styles.kpiTop}>
           <h2 id={headingId} className={styles.kpiLabel}>
-            Net yield after funding
+            Net yield, current rate
           </h2>
           <How figure={apy.netApyOnCapitalPct} label="net yield on capital" />
         </div>
         <p className={styles.kpiHeroValue}>{percent(net, 1)}</p>
-        <p className={styles.kpiSub}>
-          <span className={styles.kpiSubStrong}>net yield on capital</span>
-          <span className={delta >= 0 ? styles.pillGood : styles.pillBad}>
-            {delta >= 0 ? `+${plain(delta, 1)}` : `−${plain(Math.abs(delta), 1)}`} pts vs{" "}
-            {percent(unhedged, 1)} unhedged
-          </span>
-        </p>
+        <div className={styles.kpiMeta}>
+          <p className={styles.kpiSub}>
+            <span className={styles.kpiSubStrong}>net yield on capital</span>
+            <span className={delta >= 0 ? styles.pillGood : styles.pillBad}>
+              {delta >= 0 ? `+${plain(delta, 1)}` : `−${plain(Math.abs(delta), 1)}`} pts vs{" "}
+              {percent(unhedged, 1)} unhedged
+            </span>
+          </p>
+          {apy.replay ? (
+            <p className={styles.kpiReplay}>
+              Past year, replayed:{" "}
+              <strong className={styles.kpiReplayVal}>
+                <Num
+                  figure={apy.replay.onCapitalPct}
+                  text={percent(apy.replay.onCapitalPct.value, 1)}
+                  label="past year replayed yield"
+                />
+              </strong>
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {/* Card 2: JLP Pool NAV */}

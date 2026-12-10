@@ -11,6 +11,8 @@ export interface BandBacktestDayInput {
   rBtc: number;
   /** Rolling target betas known prior to this day's returns (used when `constantTargetBetas` is not set). */
   targetBetas?: TargetBetas;
+  /** Actual daily funding rates (decimal per day, positive = shorts receive). When set on every day, overrides constant `fundingAprPct`. */
+  fundingDaily?: Readonly<Record<HedgeAssetSymbol, number>>;
 }
 
 export interface BandBacktestOptions {
@@ -52,7 +54,7 @@ export interface BandEquityPoint {
 export interface BandBacktestResult {
   /** Drift threshold (`max_i |short_i - beta_i * value| / value > band`). `Infinity` = never rebalance. */
   band: number;
-  fundingAssumption: "assumed constant";
+  fundingAssumption: "actual" | "assumed constant";
   targetMode: "rolling" | "constant";
   rebalances: number;
   totalCostUsd: number;
@@ -115,7 +117,8 @@ function simulateSingleBand(
   days: readonly BandBacktestDayInput[],
   band: number,
   positionUsd: number,
-  fundingAprPct: Readonly<Record<HedgeAssetSymbol, number>>,
+  fundingAprPct: Readonly<Record<HedgeAssetSymbol, number>> | null,
+  fundingAssumption: "actual" | "assumed constant",
   costRate: number,
   constantTargetBetas?: TargetBetas,
 ): BandBacktestResult {
@@ -126,7 +129,7 @@ function simulateSingleBand(
   if (days.length === 0) {
     return {
       band,
-      fundingAssumption: "assumed constant",
+      fundingAssumption,
       targetMode,
       rebalances: 0,
       totalCostUsd: 0,
@@ -184,7 +187,11 @@ function simulateSingleBand(
       const s = shortNotional[sym];
       const r = returnsByAsset[sym];
       dayShortPnl += -s * r;
-      dayFunding += s * (fundingAprPct[sym] / 100 / 365);
+      const dailyRate =
+        fundingAssumption === "actual"
+          ? day.fundingDaily![sym]
+          : fundingAprPct![sym] / 100 / 365;
+      dayFunding += s * dailyRate;
       shortNotional[sym] = s * (1 + r);
     }
     totalFundingUsd += dayFunding;
@@ -258,7 +265,7 @@ function simulateSingleBand(
 
   return {
     band,
-    fundingAssumption: "assumed constant",
+    fundingAssumption,
     targetMode,
     rebalances,
     totalCostUsd,
@@ -321,7 +328,18 @@ export function runBandBacktest(
   const slippageBps = opts.slippageBps ?? 2;
   const costRate = (takerFeeBps + slippageBps) / 10_000;
   const bands = opts.bands ?? DEFAULT_BANDS;
-  const fundingAprPct = resolveFundingAprPct(opts);
+
+  const daysWithFunding = days.filter((d) => d.fundingDaily !== undefined).length;
+  if (daysWithFunding > 0 && daysWithFunding < days.length) {
+    throw new RangeError(
+      "runBandBacktest requires fundingDaily on every day or on none; do not mix missing days",
+    );
+  }
+  const useActualFunding = days.length > 0 && daysWithFunding === days.length;
+  const fundingAssumption: "actual" | "assumed constant" = useActualFunding
+    ? "actual"
+    : "assumed constant";
+  const fundingAprPct = useActualFunding ? null : resolveFundingAprPct(opts);
 
   return bands.map((band) =>
     simulateSingleBand(
@@ -329,6 +347,7 @@ export function runBandBacktest(
       band,
       positionUsd,
       fundingAprPct,
+      fundingAssumption,
       costRate,
       opts.constantTargetBetas,
     ),

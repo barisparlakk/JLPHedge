@@ -171,7 +171,8 @@ describe("buildDeskModel from real fixtures", () => {
       const expected = verified.reduce((s, r) => s + r.openInterestUsd * r.fundingAprPct, 0) / oi;
       expect(f.value).toBeCloseTo(expected, 9);
     }
-    expect(model.bands.params.fundingAprByAsset.SOL).toBeCloseTo(model.consensusFundingAprPct.SOL.value, 12);
+    expect(model.bands.params.fundingAssumption).toBe("actual");
+    expect(model.bands.params.fundingAprByAsset.SOL).toBeCloseTo(model.fundingPastYearPct.SOL!.value, 9);
   });
 
   it("nets the APY correctly and ties turnover to the selected band", () => {
@@ -205,7 +206,7 @@ describe("buildDeskModel from real fixtures", () => {
     expect(replay.startDate).toBe(model.decomposition.startDate);
     expect(replay.endDate).toBe(model.decomposition.endDate);
     // Exact check against the 365d selected band row and the spec's capital formula:
-    //   margin0   = Σ targetBetas * P / leverage
+    //   margin0   = Σ first-day targetBetas * P / leverage
     //   capital   = P + margin0
     //   onCapital = ((1 + (finalEquity - P) / capital)^(365 / 365) - 1) * 100
     //   exFunding = ((1 + (finalEquity - funding - P) / capital)^(365 / 365) - 1) * 100
@@ -213,15 +214,20 @@ describe("buildDeskModel from real fixtures", () => {
     const replayCapital = position + (betaSum * position) / DEFAULT_INPUTS.leverage;
     const expectedOnCapital = ((row.finalEquityUsd - position) / replayCapital) * 100;
     const expectedExFunding = ((row.finalEquityUsd - row.fundingUsd - position) / replayCapital) * 100;
+    expect(replay.fundingBasis).toBe("actual");
     expect(replay.onCapitalPct.value).toBeCloseTo(expectedOnCapital, 9);
     expect(replay.exFundingOnCapitalPct.value).toBeCloseTo(expectedExFunding, 9);
-    // Also matches apy.capitalUsd (within integer-NAV truncation, < 1e-6 pp)
-    expect(replay.onCapitalPct.value).toBeCloseTo(((row.finalEquityUsd - position) / apy.capitalUsd.value) * 100, 5);
+    expect(replay.fundingOnCapitalPct.value).toBeCloseTo(expectedOnCapital - expectedExFunding, 9);
+    expect(replay.jlpOnlyPct.value).toBeCloseTo(model.decomposition.compoundedTotalPct.value, 9);
     expect(replay.residualPct.value).toBeCloseTo(model.decomposition.totals.residualPct.value, 9);
     expect(replay.onCapitalPct.computedByUs).toBe(true);
     expect(replay.onCapitalPct.formulaId).toBe("apy_replay");
     expect(replay.exFundingOnCapitalPct.computedByUs).toBe(true);
     expect(replay.exFundingOnCapitalPct.formulaId).toBe("apy_replay");
+    expect(replay.fundingOnCapitalPct.computedByUs).toBe(true);
+    expect(replay.fundingOnCapitalPct.formulaId).toBe("apy_replay");
+    expect(replay.jlpOnlyPct.computedByUs).toBe(true);
+    expect(replay.jlpOnlyPct.formulaId).toBe("decomp_compounded");
     expect(replay.residualPct.computedByUs).toBe(true);
     expect(replay.residualPct.formulaId).toBe("decomp_residual");
   });
@@ -294,6 +300,7 @@ describe("buildDeskModel from real fixtures", () => {
         "cg-onchain-jlp",
         "cg-simple-price",
         "defillama-lp-revenue",
+        "hyperliquid-funding",
         "jupiter-jlp-info",
         "pool-rpc",
       ].sort(),
@@ -508,11 +515,11 @@ describe("robustness", () => {
   it("treats a route error body like a missing payload", () => {
     const errorBody = { mode: "fixture", error: "CoinGecko returned 429", upstream: "coingecko" };
     const m = buildDeskModel(
-      { ...payloads, jlp: errorBody, history: errorBody, derivatives: errorBody },
+      { ...payloads, jlp: errorBody, history: errorBody, derivatives: errorBody, funding: errorBody },
       DEFAULT_INPUTS,
       FIXTURE_NOW,
     );
-    expect(m.meta.available).toEqual({ jlp: false, history: false, derivatives: false });
+    expect(m.meta.available).toEqual({ jlp: false, history: false, derivatives: false, funding: false });
     expect(m.meta.warnings.some((w) => w.includes("429"))).toBe(true);
     expect(m.decomposition.series).toEqual([]);
     expect(m.decomposition.betas).toEqual([]);
@@ -540,11 +547,11 @@ describe("robustness", () => {
 
   it("survives malformed optional payloads", () => {
     const m = buildDeskModel(
-      { ...payloads, jlp: "nope", history: { jlp: {} }, derivatives: { tickers: "x" } },
+      { ...payloads, jlp: "nope", history: { jlp: {} }, derivatives: { tickers: "x" }, funding: { days: "bad" } },
       DEFAULT_INPUTS,
       FIXTURE_NOW,
     );
-    expect(m.meta.available).toEqual({ jlp: false, history: false, derivatives: false });
+    expect(m.meta.available).toEqual({ jlp: false, history: false, derivatives: false, funding: false });
     expect(m.meta.warnings.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -632,13 +639,16 @@ describe("summary for review", () => {
     lines.push(
       `Consensus funding: SOL ${f(model.consensusFundingAprPct.SOL.value)}% ETH ${f(model.consensusFundingAprPct.ETH.value)}% BTC ${f(model.consensusFundingAprPct.BTC.value)}%`,
     );
+    lines.push(
+      `Past-year Hyperliquid funding: SOL ${f(model.fundingPastYearPct.SOL!.value)}% ETH ${f(model.fundingPastYearPct.ETH!.value)}% BTC ${f(model.fundingPastYearPct.BTC!.value)}%`,
+    );
     const a = model.apy;
     lines.push(
       `APY: yield $${f(a.jlpYieldUsd.value)} + funding $${f(a.fundingUsd.value)} - cost $${f(a.tradingCostUsd.value)} = net $${f(a.netUsd.value)}; on capital $${f(a.capitalUsd.value)} (margin $${f(a.marginUsd.value)}) ${f(a.netApyOnCapitalPct.value)}%, on position ${f(a.netApyOnPositionPct.value)}%, unhedged ${f(a.unhedgedApyPct.value)}%; turnover ${f(a.turnoverPerYear)}x/yr`,
     );
     if (a.replay) {
       lines.push(
-        `Replay (${a.replay.days}d ${a.replay.startDate} -> ${a.replay.endDate}): onCapital ${f(a.replay.onCapitalPct.value)}%, exFunding ${f(a.replay.exFundingOnCapitalPct.value)}%, residual ${f(a.replay.residualPct.value)}%`,
+        `Replay (${a.replay.days}d ${a.replay.startDate} -> ${a.replay.endDate}, ${a.replay.fundingBasis}): onCapital ${f(a.replay.onCapitalPct.value)}%, exFunding ${f(a.replay.exFundingOnCapitalPct.value)}%, funding ${f(a.replay.fundingOnCapitalPct.value)}%, jlpOnly ${f(a.replay.jlpOnlyPct.value)}%, residual ${f(a.replay.residualPct.value)}%`,
       );
     }
     const d = model.decomposition;
@@ -652,7 +662,7 @@ describe("summary for review", () => {
       lines.push(`  ${b.symbol}: beta ${f(b.beta, 4)} (se ${f(b.se, 4)}, t ${f(b.t)}${b.noisy ? " NOISY" : ""}) vs onchain ${f(b.onchainDeltaShare, 4)}`);
     }
     lines.push(
-      `Bands ($${f(model.bands.params.positionUsd, 0)}, ${model.bands.params.days}d, fee ${model.bands.params.feeBps}bps + slip ${model.bands.params.slipBps}bps, constant consensus funding SOL ${f(model.bands.params.fundingAprByAsset.SOL)}% ETH ${f(model.bands.params.fundingAprByAsset.ETH)}% BTC ${f(model.bands.params.fundingAprByAsset.BTC)}%):`,
+      `Bands ($${f(model.bands.params.positionUsd, 0)}, ${model.bands.params.days}d ${model.bands.params.startDate} -> ${model.bands.params.endDate}, fee ${model.bands.params.feeBps}bps + slip ${model.bands.params.slipBps}bps, ${model.bands.params.fundingAssumption} funding SOL ${f(model.bands.params.fundingAprByAsset.SOL)}% ETH ${f(model.bands.params.fundingAprByAsset.ETH)}% BTC ${f(model.bands.params.fundingAprByAsset.BTC)}%):`,
     );
     lines.push("  band   rebal   cost$  fund$   annRet%  exFund%  fundPP  teDaily%  maxDD%  worstDay%");
     for (const r of model.bands.rows) {
@@ -910,5 +920,198 @@ describe("market-wide open interest (underlyings)", () => {
     expect(partial.market.SOL!.oiChange24hPct.value).toBe(-2.4);
     expect(partial.market.ETH).toBeNull();
     expect(partial.market.BTC).toBeNull();
+  });
+});
+
+describe("real Hyperliquid funding & rolling betas replay", () => {
+  it("reproduces the 2025-12-10 -> 2026-12-09 reference table to 0.01", () => {
+    expect(model.bands.params.fundingAssumption).toBe("actual");
+    expect(model.bands.params.targetMode).toBe("rolling");
+    expect(model.bands.params.days).toBe(365);
+    expect(model.bands.params.startDate).toBe("2025-12-10");
+    expect(model.bands.params.endDate).toBe("2026-12-09");
+
+    // Past-365-day Hyperliquid funding sums: SOL 1.25%, ETH 6.00%, BTC 5.77%
+    expect(model.fundingPastYearPct.SOL!.value).toBeCloseTo(1.25, 2);
+    expect(model.fundingPastYearPct.ETH!.value).toBeCloseTo(6.0, 2);
+    expect(model.fundingPastYearPct.BTC!.value).toBeCloseTo(5.77, 2);
+    for (const asset of ["SOL", "ETH", "BTC"] as const) {
+      expect(model.fundingPastYearPct[asset]!.formulaId).toBe("funding_past_year");
+      expect(model.fundingPastYearPct[asset]!.sourceIds).toEqual(["hyperliquid-funding"]);
+    }
+
+    // Reference band rows (hedge 100%, 8 bps cost = 5 + 3 bps, 365 days)
+    const expected = [
+      { bandPct: 0.02, total: 7.87, exFunding: 5.94, funding: 1.93, rebalances: 43 },
+      { bandPct: 0.05, total: 5.4, exFunding: 3.45, funding: 1.95, rebalances: 12 },
+      { bandPct: 0.1, total: 7.17, exFunding: 5.25, funding: 1.93, rebalances: 3 },
+      { bandPct: null, total: 3.08, exFunding: 1.62, funding: 1.45, rebalances: 0 },
+    ] as const;
+
+    expect(model.bands.rows).toHaveLength(4);
+    for (const exp of expected) {
+      const row = model.bands.rows.find((r) => r.bandPct === exp.bandPct)!;
+      expect(row).toBeDefined();
+      expect(row.rebalances).toBe(exp.rebalances);
+      expect(row.annualizedReturnPct).toBeCloseTo(exp.total, 2);
+      expect(row.annualizedReturnExFundingPct).toBeCloseTo(exp.exFunding, 2);
+      expect(row.fundingContributionPct).toBeCloseTo(exp.funding, 2);
+    }
+
+    // Replay on capital + JLP-only compounded return (−29.8% for 2025-12-10 -> 2026-12-09)
+    const replay = model.apy.replay!;
+    expect(replay.fundingBasis).toBe("actual");
+    expect(replay.startDate).toBe("2025-12-10");
+    expect(replay.endDate).toBe("2026-12-09");
+    expect(replay.days).toBe(365);
+    expect(replay.jlpOnlyPct.value).toBeCloseTo(-29.76, 2);
+    expect(replay.exFundingOnCapitalPct.value + replay.fundingOnCapitalPct.value).toBeCloseTo(
+      replay.onCapitalPct.value,
+      9,
+    );
+  });
+
+  it("stability: changing today's derivatives payload or pool snapshot does not change apy.replay or band rows (except dollar scaling)", () => {
+    // 1. Drastically change today's derivatives payload (flip funding signs and multiply by 5)
+    const origDeriv = payloads.derivatives as {
+      tickers: Array<Record<string, unknown>>;
+      [k: string]: unknown;
+    };
+    const mutatedDeriv = {
+      ...origDeriv,
+      tickers: origDeriv.tickers.map((t) => ({
+        ...t,
+        funding_rate: typeof t.funding_rate === "number" ? -t.funding_rate * 5 - 0.05 : -0.05,
+      })),
+    };
+    const mDeriv = buildDeskModel(
+      { ...payloads, derivatives: mutatedDeriv },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    expect(mDeriv.consensusFundingAprPct.SOL.value).not.toBeCloseTo(
+      model.consensusFundingAprPct.SOL.value,
+      1,
+    );
+    expect(mDeriv.apy.replay).toEqual(model.apy.replay);
+    expect(mDeriv.bands.rows).toEqual(model.bands.rows);
+
+    // 2. Drastically change today's pool snapshot prices (double SOL, halve ETH, triple BTC)
+    const origPool = payloads.pool as {
+      prices: Record<string, number>;
+      [k: string]: unknown;
+    };
+    const mutatedPrices: Record<string, number> = { ...origPool.prices };
+    mutatedPrices["So11111111111111111111111111111111111111112"] =
+      (mutatedPrices["So11111111111111111111111111111111111111112"] ?? 100) * 2;
+    mutatedPrices["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs"] =
+      (mutatedPrices["7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs"] ?? 2000) * 0.5;
+    mutatedPrices["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"] =
+      (mutatedPrices["3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"] ?? 80000) * 3;
+
+    const mPool = buildDeskModel(
+      { ...payloads, pool: { ...origPool, prices: mutatedPrices } },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    const scale = mPool.position.positionUsd.value / model.position.positionUsd.value;
+    expect(Math.abs(scale - 1)).toBeGreaterThan(0.1);
+    expect(mPool.apy.replay!.onCapitalPct.value).toBeCloseTo(model.apy.replay!.onCapitalPct.value, 12);
+    expect(mPool.apy.replay!.exFundingOnCapitalPct.value).toBeCloseTo(
+      model.apy.replay!.exFundingOnCapitalPct.value,
+      12,
+    );
+    expect(mPool.apy.replay!.fundingOnCapitalPct.value).toBeCloseTo(
+      model.apy.replay!.fundingOnCapitalPct.value,
+      12,
+    );
+    expect(mPool.apy.replay!.jlpOnlyPct.value).toBeCloseTo(model.apy.replay!.jlpOnlyPct.value, 12);
+    for (let i = 0; i < model.bands.rows.length; i += 1) {
+      const a = model.bands.rows[i]!;
+      const b = mPool.bands.rows[i]!;
+      expect(b.rebalances).toBe(a.rebalances);
+      expect(b.annualizedReturnPct).toBeCloseTo(a.annualizedReturnPct, 12);
+      expect(b.annualizedReturnExFundingPct).toBeCloseTo(a.annualizedReturnExFundingPct, 12);
+      expect(b.fundingContributionPct).toBeCloseTo(a.fundingContributionPct, 12);
+      expect(b.trackingErrorDailyPct).toBeCloseTo(a.trackingErrorDailyPct, 12);
+      expect(b.maxDrawdownPct).toBeCloseTo(a.maxDrawdownPct, 12);
+      expect(b.worstDayPct).toBeCloseTo(a.worstDayPct, 12);
+      expect(b.costUsd).toBeCloseTo(a.costUsd * scale, 6);
+      expect(b.fundingUsd).toBeCloseTo(a.fundingUsd * scale, 6);
+      expect(b.tradedNotionalUsd).toBeCloseTo(a.tradedNotionalUsd * scale, 6);
+      expect(b.finalEquityUsd).toBeCloseTo(a.finalEquityUsd * scale, 6);
+    }
+  });
+
+  it("falls back to constant consensus funding with flag and warning when funding payload is missing", () => {
+    const m = buildDeskModel({ ...payloads, funding: null }, DEFAULT_INPUTS, FIXTURE_NOW);
+    expect(m.meta.available.funding).toBe(false);
+    expect(m.fundingPastYearPct).toEqual({ SOL: null, ETH: null, BTC: null });
+    expect(m.bands.params.fundingAssumption).toBe("assumed constant");
+    expect(m.apy.replay!.fundingBasis).toBe("assumed constant");
+    expect(m.bands.params.fundingAprByAsset.SOL).toBeCloseTo(
+      m.consensusFundingAprPct.SOL.value,
+      12,
+    );
+    expect(m.meta.warnings.some((w) => w.toLowerCase().includes("funding"))).toBe(true);
+    // Ex-funding return still uses rolling betas, so it matches actual-funding ex-funding return
+    expect(m.apy.replay!.exFundingOnCapitalPct.value).toBeCloseTo(
+      model.apy.replay!.exFundingOnCapitalPct.value,
+      9,
+    );
+    expect(m.apy.replay!.onCapitalPct.value).not.toBeCloseTo(
+      model.apy.replay!.onCapitalPct.value,
+      1,
+    );
+  });
+
+  it("cuts gaps in funding data instead of filling them, and starts window 'all' where funding + betas exist", () => {
+    const orig = payloads.funding as {
+      days: Record<"SOL" | "ETH" | "BTC", Record<string, number>>;
+      [k: string]: unknown;
+    };
+
+    // 1. Trailing gap: drop the last 10 days (2026-11-30 .. 2026-12-09) from SOL
+    const trimmedEnd = structuredClone(orig);
+    const allDates = Object.keys(trimmedEnd.days.SOL).sort();
+    const droppedTail = allDates.slice(-10);
+    for (const d of droppedTail) delete trimmedEnd.days.SOL[d];
+
+    const mTail = buildDeskModel(
+      { ...payloads, funding: trimmedEnd },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    expect(mTail.bands.params.fundingAssumption).toBe("actual");
+    expect(mTail.bands.params.days).toBe(355);
+    expect(mTail.bands.params.startDate).toBe("2025-12-10");
+    expect(mTail.bands.params.endDate).toBe("2026-11-29");
+    expect(mTail.apy.replay!.days).toBe(355);
+    expect(mTail.apy.replay!.endDate).toBe("2026-11-29");
+    expect(mTail.bands.curves[0]!.points).toHaveLength(355);
+    expect(mTail.bands.curves[0]!.points.some((p) => droppedTail.includes(p.date))).toBe(false);
+
+    // 2. Leading gap in window "all": drop the first 20 decomposed days from ETH
+    const allModel = buildDeskModel(payloads, withInputs({ decompositionWindow: "all" }), FIXTURE_NOW);
+    const trimmedStart = structuredClone(orig);
+    const first20 = allModel.decomposition.series.slice(0, 20).map((s) => s.date);
+    for (const d of first20) delete trimmedStart.days.ETH[d];
+    const mAll = buildDeskModel(
+      { ...payloads, funding: trimmedStart },
+      withInputs({ decompositionWindow: "all" }),
+      FIXTURE_NOW,
+    );
+    expect(mAll.bands.params.days).toBe(allModel.bands.params.days - 20);
+    expect(mAll.bands.params.startDate).toBe(allModel.decomposition.series[20]!.date);
+    expect(mAll.bands.params.endDate).toBe("2026-12-09");
+
+    // 3. Internal gap: delete a single date inside the 365-day window
+    const gapDate = "2026-06-15";
+    const withGap = structuredClone(orig);
+    delete withGap.days.BTC[gapDate];
+    const mGap = buildDeskModel({ ...payloads, funding: withGap }, DEFAULT_INPUTS, FIXTURE_NOW);
+    expect(mGap.bands.params.fundingAssumption).toBe("actual");
+    expect(mGap.bands.params.days).toBeLessThan(365);
+    expect(mGap.bands.curves[0]!.points.some((p) => p.date === gapDate)).toBe(false);
   });
 });

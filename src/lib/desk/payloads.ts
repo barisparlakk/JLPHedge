@@ -399,3 +399,58 @@ export function parseJlp(value: unknown, jlpMint: string): ParsedJlp | null {
     sources: parseSources(root.sources),
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// funding history (Hyperliquid daily)
+// ---------------------------------------------------------------------------------------------
+
+export interface ParsedFunding {
+  venue: string;
+  from: string;
+  through: string;
+  days: Record<"SOL" | "ETH" | "BTC", Record<string, number>>;
+  topUpFailed: boolean;
+  sources: SourceMeta[];
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseFundingAsset(value: unknown): Record<string, number> | null {
+  const rec = asRec(value);
+  if (!rec) return null;
+  const out: Record<string, number> = {};
+  let count = 0;
+  for (const [date, raw] of Object.entries(rec)) {
+    if (!DATE_RE.test(date)) continue;
+    const rate = asNum(raw);
+    if (rate === null) continue;
+    out[date] = rate;
+    count += 1;
+  }
+  return count > 0 ? out : null;
+}
+
+export function parseFunding(value: unknown): ParsedFunding | null {
+  const root = asRec(value);
+  const daysRec = root ? asRec(root.days) : null;
+  if (!root || !daysRec) return null;
+
+  const sol = parseFundingAsset(daysRec.SOL);
+  const eth = parseFundingAsset(daysRec.ETH);
+  const btc = parseFundingAsset(daysRec.BTC);
+  if (!sol || !eth || !btc) return null;
+
+  const commonDates = Object.keys(sol)
+    .filter((d) => Object.prototype.hasOwnProperty.call(eth, d) && Object.prototype.hasOwnProperty.call(btc, d))
+    .sort();
+  if (commonDates.length === 0) return null;
+
+  return {
+    venue: asStr(root.venue) ?? "Hyperliquid",
+    from: commonDates[0]!,
+    through: commonDates[commonDates.length - 1]!,
+    days: { SOL: sol, ETH: eth, BTC: btc },
+    topUpFailed: root.topUpFailed === true,
+    sources: parseSources(root.sources),
+  };
+}

@@ -104,7 +104,7 @@ describe("desk sections render from the fixture model", () => {
     expect(html).toContain("net yield on capital");
     expect(html).toContain("vs 20.8% unhedged");
     expect(html).toContain("Past year, replayed:");
-    expect(html).toContain(">9.1%<");
+    expect(html).toContain(">4.5%<");
     expect(html).not.toContain("removes the price risk");
     expect(html).toContain("offsets SOL, ETH and BTC price moves");
   });

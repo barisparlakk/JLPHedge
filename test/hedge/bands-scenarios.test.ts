@@ -155,6 +155,102 @@ describe("runBandBacktest (hand-computed 2-day toy path)", () => {
       }),
     ).toThrow(RangeError);
   });
+
+  it("matches a hand-computed 3-day case with per-day actual funding and rolling betas", () => {
+    // Hand computation (positionUsd = $10,000, costRate = 10 bps = 0.001, band = 0.05):
+    //   Day 0 setup from day 1 targetBetas { SOL: 0.5, ETH: 0.2, BTC: 0 }:
+    //     jlpValue = $10,000, equity = $10,000
+    //     short = { SOL: $5,000, ETH: $2,000, BTC: $0 }
+    //
+    //   Day 1 (2026-01-01): rJlp = +0.04, rSol = +0.10, rEth = 0, fundingDaily = { SOL: +0.001, ETH: -0.0005, BTC: 0 }
+    //     nextDay (Day 2) targetBetas = { SOL: 0.5, ETH: 0.2, BTC: 0 }
+    //     jlpPnl     = 10,000 * 0.04 = +$400.00 -> jlpValue = $10,400.00
+    //     shortPnl   = -5,000 * 0.10 - 2,000 * 0 = -$500.00
+    //     funding_1  = 5,000 * 0.001 + 2,000 * (-0.0005) = +$5.00 - $1.00 = +$4.00
+    //     marked     = { SOL: 5,500, ETH: 2,000 }
+    //     targets    = { SOL: 0.5 * 10,400 = 5,200, ETH: 0.2 * 10,400 = 2,080 }
+    //     drifts     = { SOL: 300/10,400 = 2.8846%, ETH: 80/10,400 = 0.7692% } -> max <= 5% -> NO rebalance
+    //     day1Pnl    = 400 - 500 + 4 = -$96.00 -> equity_1 = $9,904.00
+    //
+    //   Day 2 (2026-01-02): rJlp = 0, rSol = +0.10, rEth = -0.05, fundingDaily = { SOL: -0.002, ETH: +0.001, BTC: 0 }
+    //     nextDay (Day 3) targetBetas = { SOL: 0.45, ETH: 0.25, BTC: 0 }
+    //     jlpPnl     = $0 -> jlpValue = $10,400.00
+    //     shortPnl   = -5,500 * 0.10 - 2,000 * (-0.05) = -$550.00 + $100.00 = -$450.00
+    //     funding_2  = 5,500 * (-0.002) + 2,000 * 0.001 = -$11.00 + $2.00 = -$9.00
+    //     marked     = { SOL: 6,050, ETH: 1,900 }
+    //     targets    = { SOL: 0.45 * 10,400 = 4,680, ETH: 0.25 * 10,400 = 2,600 }
+    //     drifts     = { SOL: 1,370/10,400 = 13.173%, ETH: 700/10,400 = 6.731% } -> max > 5% -> REBALANCE!
+    //     traded     = 1,370 + 700 = $2,070.00 -> cost_2 = 2,070 * 0.001 = $2.07
+    //     short resets to { SOL: 4,680, ETH: 2,600 }
+    //     day2Pnl    = 0 - 450 - 9 - 2.07 = -$461.07 -> equity_2 = 9,904 - 461.07 = $9,442.93
+    //
+    //   Day 3 (2026-01-03): rJlp = +0.02, rSol = -0.05, rEth = +0.04, fundingDaily = { SOL: +0.003, ETH: +0.002, BTC: 0 }
+    //     nextDay (Day 3 fallback) targetBetas = { SOL: 0.45, ETH: 0.25, BTC: 0 }
+    //     jlpPnl     = 10,400 * 0.02 = +$208.00 -> jlpValue = $10,608.00
+    //     shortPnl   = -4,680 * (-0.05) - 2,600 * 0.04 = +$234.00 - $104.00 = +$130.00
+    //     funding_3  = 4,680 * 0.003 + 2,600 * 0.002 = +$14.04 + $5.20 = +$19.24
+    //     marked     = { SOL: 4,446, ETH: 2,704 }
+    //     targets    = { SOL: 0.45 * 10,608 = 4,773.6, ETH: 0.25 * 10,608 = 2,652 }
+    //     drifts     = { SOL: 327.6/10,608 = 3.088%, ETH: 52/10,608 = 0.490% } -> NO rebalance
+    //     day3Pnl    = 208 + 130 + 19.24 = +$357.24 -> equity_3 = 9,442.93 + 357.24 = $9,800.17
+    //
+    //   Totals: funding = 4 - 9 + 19.24 = +$14.24, cost = $2.07, rebalances = 1, traded = $2,070
+    const days = [
+      {
+        date: "2026-01-01",
+        rJlp: 0.04,
+        rSol: 0.1,
+        rEth: 0,
+        rBtc: 0,
+        targetBetas: { SOL: 0.5, ETH: 0.2, BTC: 0 },
+        fundingDaily: { SOL: 0.001, ETH: -0.0005, BTC: 0 },
+      },
+      {
+        date: "2026-01-02",
+        rJlp: 0,
+        rSol: 0.1,
+        rEth: -0.05,
+        rBtc: 0,
+        targetBetas: { SOL: 0.5, ETH: 0.2, BTC: 0 },
+        fundingDaily: { SOL: -0.002, ETH: 0.001, BTC: 0 },
+      },
+      {
+        date: "2026-01-03",
+        rJlp: 0.02,
+        rSol: -0.05,
+        rEth: 0.04,
+        rBtc: 0,
+        targetBetas: { SOL: 0.45, ETH: 0.25, BTC: 0 },
+        fundingDaily: { SOL: 0.003, ETH: 0.002, BTC: 0 },
+      },
+    ];
+
+    const [res] = runBandBacktest(days, {
+      positionUsd: 10_000,
+      takerFeeBps: 5,
+      slippageBps: 5,
+      bands: [0.05],
+    });
+    expect(res!.fundingAssumption).toBe("actual");
+    expect(res!.targetMode).toBe("rolling");
+    expect(res!.rebalances).toBe(1);
+    expect(res!.tradedNotionalUsd).toBeCloseTo(2_070, 9);
+    expect(res!.totalCostUsd).toBeCloseTo(2.07, 9);
+    expect(res!.fundingUsd).toBeCloseTo(14.24, 9);
+    expect(res!.finalEquity).toBeCloseTo(9_800.17, 9);
+    expect(res!.equityCurve[0]!.fundingUsd).toBeCloseTo(4, 9);
+    expect(res!.equityCurve[1]!.fundingUsd).toBeCloseTo(-9, 9);
+    expect(res!.equityCurve[2]!.fundingUsd).toBeCloseTo(19.24, 9);
+    expect(res!.equityCurve.map((p) => p.rebalanced)).toEqual([false, true, false]);
+
+    // Mixing funded and unfunded days must throw rather than silently filling
+    expect(() =>
+      runBandBacktest(
+        [days[0]!, { ...days[1]!, fundingDaily: undefined }],
+        { fundingAprPct: { SOL: 0, ETH: 0, BTC: 0 }, bands: [0.05] },
+      ),
+    ).toThrow(RangeError);
+  });
 });
 
 function makeToyCustody(overrides: {

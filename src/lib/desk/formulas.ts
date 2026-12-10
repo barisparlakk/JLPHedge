@@ -146,7 +146,13 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
     title: "Consensus funding",
     expression: "consensus = Σ (OI_v × fundingAPR_v) / Σ OI_v",
     explanation:
-      "Open-interest-weighted mean over venues with a verified funding interval and at least $5M open interest. It stands in for long-run funding and does not chase the single highest venue.",
+      "Open-interest-weighted mean over venues with a verified funding interval and at least $5M open interest. It summarizes today's market-wide funding without chasing the single highest venue.",
+  },
+  funding_past_year: {
+    title: "Past-year funding on Hyperliquid",
+    expression: "pastYearFunding = (Σ_{365d} dailyFundingRate_t) × 100",
+    explanation:
+      "Sum of the last 365 complete UTC days of hourly Hyperliquid funding rates, where positive means shorts were paid. Shown as a baseline next to today's snapshot rate.",
   },
   market_oi: {
     title: "Market-wide open interest",
@@ -206,7 +212,7 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
     expression:
       "replayAPY = ((1 + (finalEquity − P) / (P + margin0))^(365 / days) − 1) × 100",
     explanation:
-      "Replays your hedge over the last 365 days of real prices with your band, fees and leverage, measured on position plus initial margin. Historical funding is not available, so today's consensus funding is held constant (and removed in the ex-funding figure).",
+      "Replays your hedge over the past year of real prices and daily Hyperliquid funding using rolling betas fitted only on prices known the day before, measured on position plus initial margin. Historic onchain deltas are not available, so those measured betas stand in for them.",
   },
   decomp_basket: {
     title: "Basket return",
@@ -249,7 +255,7 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
     expression:
       "rebalance when max_i |short_i − target_i × value| / value > band; cost = Σ|trade_i| × (fee + slippage)",
     explanation:
-      "Replays your hedge over the window with daily data at a constant onchain delta target and constant consensus funding. Tighter bands track better and cost more.",
+      "Replays your hedge with daily Hyperliquid funding and rolling betas fitted only on prices known the day before, because historic onchain deltas are not available. Tighter bands track closer to target and trade more often.",
   },
   scenario_shock: {
     title: "Price shock",

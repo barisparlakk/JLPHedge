@@ -13,7 +13,13 @@ export type AprSource =
 export interface SourceRef {
   id: string;
   label: string;
-  provider: "CoinGecko" | "Solana mainnet" | "Jupiter" | "DeFiLlama" | "JLPHedge";
+  provider:
+    | "CoinGecko"
+    | "Solana mainnet"
+    | "Jupiter"
+    | "DeFiLlama"
+    | "Hyperliquid"
+    | "JLPHedge";
   endpoint: string;
   fetchedAt: string;
   attribution?: { text: string; href: string };
@@ -189,7 +195,7 @@ export interface DeskModel {
     builtAt: string;
     warnings: string[];
     /** Added: which optional payloads produced usable data. */
-    available: { jlp: boolean; history: boolean; derivatives: boolean };
+    available: { jlp: boolean; history: boolean; derivatives: boolean; funding: boolean };
   };
   pool: {
     aumUsd: Figure;
@@ -221,6 +227,8 @@ export interface DeskModel {
   ticket: TicketLine[];
   venues: Record<AssetSymbol, VenueRow[]>;
   consensusFundingAprPct: Record<AssetSymbol, Figure>;
+  /** Sum of the last 365 daily Hyperliquid funding rates (%), null without 365 days of funding history. */
+  fundingPastYearPct: Record<AssetSymbol, Figure | null>;
   market: Record<AssetSymbol, MarketOpenInterest | null>;
   apy: {
     jlpYieldUsd: Figure;
@@ -242,10 +250,15 @@ export interface DeskModel {
       days: number;
       startDate: string;
       endDate: string;
-      /** Annualised return on position + margin, funding assumed constant at today's consensus. */
+      fundingBasis: "actual" | "assumed constant";
+      /** Annualised return on position + initial margin. */
       onCapitalPct: Figure;
       /** Same, with the funding cashflow removed. */
       exFundingOnCapitalPct: Figure;
+      /** Funding contribution on position + initial margin (`onCapitalPct - exFundingOnCapitalPct`). */
+      fundingOnCapitalPct: Figure;
+      /** JLP's own compounded return over the same days (%). */
+      jlpOnlyPct: Figure;
       /** Trader PnL and other unexplained drift in JLP over the same days, as % of JLP (from the decomposition residual). */
       residualPct: Figure;
     } | null;
@@ -279,11 +292,14 @@ export interface DeskModel {
       feeBps: number;
       slipBps: number;
       fundingAprByAsset: Record<AssetSymbol, number>;
-      /** Added: hedge targets used by the backtest (`onchain deltaShare × hedgeRatio`, 0 if unhedged). */
+      /** First-day hedge targets used by the backtest (`prevOls beta × hedgeRatio`, 0 if unhedged). */
       targetBetas: Record<AssetSymbol, number>;
       /** Added */
       days: number;
-      fundingAssumption: "assumed constant";
+      startDate: string;
+      endDate: string;
+      targetMode: "rolling" | "constant";
+      fundingAssumption: "actual" | "assumed constant";
     };
     rows: BandRow[];
     curves: Array<{ bandPct: number | null; points: Array<{ date: string; equity: number }> }>;

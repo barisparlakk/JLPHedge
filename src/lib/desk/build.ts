@@ -14,6 +14,7 @@ import {
   summarizeWindow,
   toUtcDayKey,
   type AlignDailyResult,
+  type DecomposedDay,
   type DecompositionResult,
   type DecompositionWindowKey,
 } from "../hedge/decomposition";
@@ -33,10 +34,12 @@ import {
   describeUnavailable,
   fetchedAtOf,
   parseDerivatives,
+  parseFunding,
   parseHistory,
   parseJlp,
   parsePool,
   type ParsedDerivatives,
+  type ParsedFunding,
   type ParsedHistory,
   type ParsedJlp,
   type ParsedPool,
@@ -265,6 +268,165 @@ function matrixFor(payload: unknown): { parsed: ParsedDerivatives; matrix: Venue
   return value;
 }
 
+const fundingCache = new WeakMap<object, ParsedFunding>();
+
+function fundingFor(payload: unknown): ParsedFunding | null {
+  if (typeof payload === "object" && payload !== null) {
+    const hit = fundingCache.get(payload);
+    if (hit) return hit;
+  }
+  const parsed = parseFunding(payload);
+  if (!parsed) return null;
+  if (typeof payload === "object" && payload !== null) fundingCache.set(payload, parsed);
+  return parsed;
+}
+
+function hasFundingForDate(funding: ParsedFunding, date: string): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(funding.days.SOL, date) &&
+    Object.prototype.hasOwnProperty.call(funding.days.ETH, date) &&
+    Object.prototype.hasOwnProperty.call(funding.days.BTC, date)
+  );
+}
+
+interface FundedSlice {
+  days: DecomposedDay[];
+  useActual: boolean;
+  cutDays: number;
+}
+
+/**
+ * Aligns a decomposed day window with actual Hyperliquid daily funding without ever inventing
+ * missing days: trailing and leading days without funding are trimmed, and if an internal gap
+ * exists only the longest contiguous funded run (ties to the latest run) is kept.
+ */
+function selectFundedSlice(
+  days: readonly DecomposedDay[],
+  funding: ParsedFunding | null,
+): FundedSlice {
+  if (!funding || days.length === 0) {
+    return { days: [...days], useActual: false, cutDays: 0 };
+  }
+
+  let start = 0;
+  let end = days.length;
+  while (end > start && !hasFundingForDate(funding, days[end - 1]!.date)) {
+    end -= 1;
+  }
+  while (start < end && !hasFundingForDate(funding, days[start]!.date)) {
+    start += 1;
+  }
+
+  let bestStart = start;
+  let bestLen = 0;
+  let runStart = -1;
+  for (let i = start; i <= end; i += 1) {
+    const ok = i < end && hasFundingForDate(funding, days[i]!.date);
+    if (ok && runStart === -1) {
+      runStart = i;
+    } else if (!ok && runStart !== -1) {
+      const len = i - runStart;
+      if (len >= bestLen) {
+        bestLen = len;
+        bestStart = runStart;
+      }
+      runStart = -1;
+    }
+  }
+
+  if (bestLen === 0) {
+    return { days: [...days], useActual: false, cutDays: 0 };
+  }
+
+  const kept = days.slice(bestStart, bestStart + bestLen);
+  return {
+    days: kept,
+    useActual: true,
+    cutDays: days.length - kept.length,
+  };
+}
+
+function rollingTargetBetas(
+  day: DecomposedDay,
+  hedgedAssets: readonly AssetSymbol[],
+  hedgeRatio: number,
+): Record<AssetSymbol, number> {
+  const has = (asset: AssetSymbol): boolean => hedgedAssets.includes(asset);
+  return {
+    SOL: has("SOL") ? day.prevOls.betas.SOL.beta * hedgeRatio : 0,
+    ETH: has("ETH") ? day.prevOls.betas.ETH.beta * hedgeRatio : 0,
+    BTC: has("BTC") ? day.prevOls.betas.BTC.beta * hedgeRatio : 0,
+  };
+}
+
+function toBacktestInputs(
+  days: readonly DecomposedDay[],
+  hedgedAssets: readonly AssetSymbol[],
+  hedgeRatio: number,
+  funding: ParsedFunding | null,
+  useActual: boolean,
+): BandBacktestDayInput[] {
+  return days.map((d) => ({
+    date: d.date,
+    rJlp: d.rJlp,
+    rSol: d.rSol,
+    rEth: d.rEth,
+    rBtc: d.rBtc,
+    targetBetas: rollingTargetBetas(d, hedgedAssets, hedgeRatio),
+    ...(useActual && funding
+      ? {
+          fundingDaily: {
+            SOL: funding.days.SOL[d.date]!,
+            ETH: funding.days.ETH[d.date]!,
+            BTC: funding.days.BTC[d.date]!,
+          },
+        }
+      : {}),
+  }));
+}
+
+function windowActualFundingApr(
+  days: readonly DecomposedDay[],
+  funding: ParsedFunding,
+): Record<AssetSymbol, number> {
+  const scale = days.length > 0 ? (365 / days.length) * 100 : 0;
+  const out: Record<AssetSymbol, number> = { SOL: 0, ETH: 0, BTC: 0 };
+  for (const asset of ASSETS) {
+    let sum = 0;
+    for (const d of days) {
+      sum += funding.days[asset][d.date]!;
+    }
+    out[asset] = sum * scale;
+  }
+  return out;
+}
+
+function computeFundingPastYearPct(
+  funding: ParsedFunding | null,
+  cutDay: string | null,
+): Record<AssetSymbol, Figure | null> {
+  if (!funding) {
+    return { SOL: null, ETH: null, BTC: null };
+  }
+  const out = {} as Record<AssetSymbol, Figure | null>;
+  for (const asset of ASSETS) {
+    const dates = Object.keys(funding.days[asset])
+      .filter((d) => cutDay === null || d < cutDay)
+      .sort();
+    if (dates.length < 365) {
+      out[asset] = null;
+      continue;
+    }
+    const last365 = dates.slice(-365);
+    let sum = 0;
+    for (const d of last365) {
+      sum += funding.days[asset][d]!;
+    }
+    out[asset] = fig(sum * 100, "pct", ["hyperliquid-funding"], true, "funding_past_year");
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // venue resolution
 // ---------------------------------------------------------------------------------------------
@@ -357,11 +519,21 @@ export function buildDeskModel(
   }
   const matrix: VenueMatrix = deriv?.matrix ?? { SOL: [], ETH: [], BTC: [] };
 
+  const funding = fundingFor(payloads.funding);
+  if (!funding) {
+    warnings.push(
+      `${describeUnavailable("funding history", payloads.funding)}; replay and band backtest fall back to today's consensus funding held constant.`,
+    );
+  }
+  const nowMs = Date.parse(nowIso);
+  const cutDay = Number.isFinite(nowMs) ? toUtcDayKey(nowMs, "ms") : null;
+  const fundingPastYearPct = computeFundingPastYearPct(funding, cutDay);
+
   const mode = poolPayload.mode;
   const fallbackStamp = poolPayload.snapshotCapturedAt ?? poolPayload.capturedAt ?? nowIso;
 
   // ---- sources
-  const sources = buildSources(poolPayload, jlp, analysis, deriv, fallbackStamp);
+  const sources = buildSources(poolPayload, jlp, analysis, deriv, funding, fallbackStamp);
 
   // ---- pool
   const jup = poolPayload.jupiter;
@@ -561,38 +733,44 @@ export function buildDeskModel(
   if (!bandSet.some((b) => Math.abs(b - inputs.bandPct) < 1e-9)) bandSet.push(inputs.bandPct);
   bandSet.sort((a, b) => a - b);
 
-  const targetBetas: Record<AssetSymbol, number> = { SOL: 0, ETH: 0, BTC: 0 };
-  for (const asset of ASSETS) {
-    const a = snapshot.assets.find((x) => x.symbol === asset && !x.isStable);
-    targetBetas[asset] =
-      a && inputs.hedgedAssets.includes(asset) ? a.deltaShare * inputs.hedgeRatio : 0;
-  }
-  const fundingAprByAsset: Record<AssetSymbol, number> = {
+  const consensusFundingByAsset: Record<AssetSymbol, number> = {
     SOL: consensus.SOL ?? 0,
     ETH: consensus.ETH ?? 0,
     BTC: consensus.BTC ?? 0,
   };
 
   const windowKey: DecompositionWindowKey = inputs.decompositionWindow;
-  const windowDays =
+  const rawWindowDays =
     decomposition === null
       ? []
       : windowKey === "all"
         ? decomposition.days
         : decomposition.days.slice(Math.max(0, decomposition.days.length - windowKey));
-  const backtestDays: BandBacktestDayInput[] = windowDays.map((d) => ({
-    date: d.date,
-    rJlp: d.rJlp,
-    rSol: d.rSol,
-    rEth: d.rEth,
-    rBtc: d.rBtc,
-  }));
+  const bandSlice = selectFundedSlice(rawWindowDays, funding);
+  const bandDays = bandSlice.days;
+  const bandsFundingAssumption: "actual" | "assumed constant" = bandSlice.useActual
+    ? "actual"
+    : "assumed constant";
+  const backtestDays = toBacktestInputs(
+    bandDays,
+    inputs.hedgedAssets,
+    inputs.hedgeRatio,
+    funding,
+    bandSlice.useActual,
+  );
+  const bandInitBetas: Record<AssetSymbol, number> = backtestDays[0]?.targetBetas
+    ? { ...backtestDays[0].targetBetas }
+    : { SOL: 0, ETH: 0, BTC: 0 };
+  const fundingAprByAsset: Record<AssetSymbol, number> =
+    bandSlice.useActual && funding && bandDays.length > 0
+      ? windowActualFundingApr(bandDays, funding)
+      : consensusFundingByAsset;
+
   const results =
     backtestDays.length > 0
       ? runBandBacktest(backtestDays, {
           positionUsd: BACKTEST_REFERENCE_USD,
-          fundingAprPct: fundingAprByAsset,
-          constantTargetBetas: targetBetas,
+          ...(bandSlice.useActual ? {} : { fundingAprPct: consensusFundingByAsset }),
           takerFeeBps: inputs.takerFeeBps,
           slippageBps: inputs.slippageBps,
           bands: bandSet.concat([Infinity]),
@@ -621,7 +799,7 @@ export function buildDeskModel(
   }));
 
   const selectedResult = results.find((r) => isSelectedBand(r.band));
-  const betaTotal = ASSETS.reduce((s, a) => s + targetBetas[a], 0);
+  const betaTotal = ASSETS.reduce((s, a) => s + bandInitBetas[a], 0);
   let turnoverPerYear = DEFAULT_TURNOVER_PER_YEAR;
   let turnoverBasis: DeskModel["apy"]["turnoverBasis"] = "default_assumption";
   if (selectedResult && backtestDays.length > 0) {
@@ -680,35 +858,51 @@ export function buildDeskModel(
   // ---- one-year hedged replay on capital (always last 365 days, independent of decompositionWindow)
   let replay: DeskModel["apy"]["replay"] = null;
   if (decomposition !== null && decomposition.days.length > 0) {
-    const replayDays = decomposition.days.slice(
+    const rawReplayDays = decomposition.days.slice(
       Math.max(0, decomposition.days.length - 365),
     );
-    const replaySummary = decomposition.windows[365];
+    const replaySlice = selectFundedSlice(rawReplayDays, funding);
+    const replayDays = replaySlice.days;
+    const replayFundingBasis: "actual" | "assumed constant" = replaySlice.useActual
+      ? "actual"
+      : "assumed constant";
+    if (funding && !replaySlice.useActual) {
+      warnings.push(
+        "Funding history does not overlap the replay window; falling back to today's consensus funding held constant.",
+      );
+    } else if (funding?.topUpFailed && replaySlice.cutDays > 0) {
+      warnings.push(
+        `Hyperliquid funding history could not be topped up past ${funding.through}; replay and band backtest end on ${replayDays[replayDays.length - 1]!.date}.`,
+      );
+    }
     const canReuseSelected =
       selectedResult !== undefined &&
-      windowDays.length === replayDays.length &&
-      windowDays[0] === replayDays[0];
+      backtestDays.length === replayDays.length &&
+      backtestDays[0]?.date === replayDays[0]?.date &&
+      backtestDays[backtestDays.length - 1]?.date === replayDays[replayDays.length - 1]?.date &&
+      bandsFundingAssumption === replayFundingBasis;
+    const replayBacktestDays = canReuseSelected
+      ? backtestDays
+      : toBacktestInputs(
+          replayDays,
+          inputs.hedgedAssets,
+          inputs.hedgeRatio,
+          funding,
+          replaySlice.useActual,
+        );
     const replayResult = canReuseSelected
       ? selectedResult
-      : runBandBacktest(
-          replayDays.map((d) => ({
-            date: d.date,
-            rJlp: d.rJlp,
-            rSol: d.rSol,
-            rEth: d.rEth,
-            rBtc: d.rBtc,
-          })),
-          {
-            positionUsd: BACKTEST_REFERENCE_USD,
-            fundingAprPct: fundingAprByAsset,
-            constantTargetBetas: targetBetas,
-            takerFeeBps: inputs.takerFeeBps,
-            slippageBps: inputs.slippageBps,
-            bands: [inputs.bandPct],
-          },
-        )[0]!;
+      : runBandBacktest(replayBacktestDays, {
+          positionUsd: BACKTEST_REFERENCE_USD,
+          ...(replaySlice.useActual ? {} : { fundingAprPct: consensusFundingByAsset }),
+          takerFeeBps: inputs.takerFeeBps,
+          slippageBps: inputs.slippageBps,
+          bands: [inputs.bandPct],
+        })[0]!;
     const refPos = BACKTEST_REFERENCE_USD;
-    const margin0 = (betaTotal * refPos) / inputs.leverage;
+    const replayInitBetas = replayBacktestDays[0]!.targetBetas!;
+    const replayFirstBetaSum = ASSETS.reduce((s, a) => s + replayInitBetas[a], 0);
+    const margin0 = (replayFirstBetaSum * refPos) / inputs.leverage;
     const replayCapital = refPos + margin0;
     const annualizeOnCapital = (pnlUsd: number): number => {
       const growth = 1 + pnlUsd / replayCapital;
@@ -716,34 +910,38 @@ export function buildDeskModel(
         ? (Math.pow(growth, 365 / replayDays.length) - 1) * 100
         : -100;
     };
-    const replayExFundingIds = ["cg-market-chart", ...POOL_IDS];
-    const replayOnCapitalIds = [...replayExFundingIds, ...venueIds];
+    let jlpCompounded = 1;
+    let residualSum = 0;
+    for (const d of replayDays) {
+      jlpCompounded *= 1 + d.rJlp;
+      residualSum += d.residual;
+    }
+    const onCapitalVal = annualizeOnCapital(replayResult.finalEquity - refPos);
+    const exFundingVal = annualizeOnCapital(
+      replayResult.finalEquity - replayResult.fundingUsd - refPos,
+    );
+    const fundingOnCapitalVal = onCapitalVal - exFundingVal;
     const decompIds = ["cg-market-chart", "defillama-lp-revenue"];
+    const replayOnCapitalIds =
+      replayFundingBasis === "actual"
+        ? [...decompIds, "hyperliquid-funding"]
+        : [...decompIds, ...venueIds];
     replay = {
       days: replayDays.length,
       startDate: replayDays[0]!.date,
       endDate: replayDays[replayDays.length - 1]!.date,
-      onCapitalPct: fig(
-        annualizeOnCapital(replayResult.finalEquity - refPos),
+      fundingBasis: replayFundingBasis,
+      onCapitalPct: fig(onCapitalVal, "pct", replayOnCapitalIds, true, "apy_replay"),
+      exFundingOnCapitalPct: fig(exFundingVal, "pct", decompIds, true, "apy_replay"),
+      fundingOnCapitalPct: fig(
+        fundingOnCapitalVal,
         "pct",
         replayOnCapitalIds,
         true,
         "apy_replay",
       ),
-      exFundingOnCapitalPct: fig(
-        annualizeOnCapital(replayResult.finalEquity - replayResult.fundingUsd - refPos),
-        "pct",
-        replayExFundingIds,
-        true,
-        "apy_replay",
-      ),
-      residualPct: fig(
-        replaySummary.sumResidual * 100,
-        "pct",
-        decompIds,
-        true,
-        "decomp_residual",
-      ),
+      jlpOnlyPct: fig((jlpCompounded - 1) * 100, "pct", ["cg-market-chart"], true, "decomp_compounded"),
+      residualPct: fig(residualSum * 100, "pct", decompIds, true, "decomp_residual"),
     };
   }
 
@@ -864,6 +1062,7 @@ export function buildDeskModel(
         jlp: jlp !== null,
         history: decomposition !== null,
         derivatives: deriv !== null,
+        funding: funding !== null,
       },
     },
     pool: poolSection,
@@ -873,6 +1072,7 @@ export function buildDeskModel(
     ticket,
     venues,
     consensusFundingAprPct: consensusFigures,
+    fundingPastYearPct,
     market,
     apy,
     decomposition: decompositionSection,
@@ -882,9 +1082,12 @@ export function buildDeskModel(
         feeBps: inputs.takerFeeBps,
         slipBps: inputs.slippageBps,
         fundingAprByAsset,
-        targetBetas,
+        targetBetas: bandInitBetas,
         days: backtestDays.length,
-        fundingAssumption: "assumed constant",
+        startDate: backtestDays[0]?.date ?? "",
+        endDate: backtestDays[backtestDays.length - 1]?.date ?? "",
+        targetMode: "rolling",
+        fundingAssumption: bandsFundingAssumption,
       },
       rows: bandRows,
       curves,
@@ -1046,6 +1249,7 @@ function buildSources(
   jlp: ParsedJlp | null,
   analysis: HistoryAnalysis | null,
   deriv: { parsed: ParsedDerivatives } | null,
+  funding: ParsedFunding | null,
   fallbackStamp: string,
 ): SourceRef[] {
   const cg = (
@@ -1117,6 +1321,13 @@ function buildSources(
       provider: "DeFiLlama",
       endpoint: lpEndpoint,
       fetchedAt: fetchedAtOf(historyMetas, "/summary/fees", fallbackStamp),
+    },
+    {
+      id: "hyperliquid-funding",
+      label: "Hyperliquid daily perpetual funding history (SOL, ETH, BTC)",
+      provider: "Hyperliquid",
+      endpoint: "POST https://api.hyperliquid.xyz/info (fundingHistory)",
+      fetchedAt: fetchedAtOf(funding?.sources ?? [], "fundingHistory", fallbackStamp),
     },
   ];
 }

@@ -7,6 +7,8 @@ import {
   buildMemoTransaction,
   DEVNET_FAUCET_URL,
   explorerTxUrl,
+  mapAirdropError,
+  mapMemoError,
   MIN_MEMO_BALANCE_LAMPORTS,
   waitForSignature,
 } from "./memo";
@@ -26,7 +28,7 @@ export type MemoState = {
   signature: string | null;
   explorerUrl: string | null;
   error: string | null;
-  faucetUrl: string | null;
+  faucetUrl: string;
 };
 
 const IDLE: MemoState = {
@@ -34,7 +36,7 @@ const IDLE: MemoState = {
   signature: null,
   explorerUrl: null,
   error: null,
-  faucetUrl: null,
+  faucetUrl: DEVNET_FAUCET_URL,
 };
 
 export type AirdropResult =
@@ -71,13 +73,7 @@ export function useDevnetMemo() {
         setState(IDLE);
         return { ok: true, signature };
       } catch (err) {
-        const raw = err instanceof Error ? err.message : String(err);
-        const rateLimited = /429|rate|limit|too many|airdrop request failed/i.test(
-          raw,
-        );
-        const error = rateLimited
-          ? "The devnet faucet is rate limited right now. Get devnet SOL from the web faucet instead."
-          : `Airdrop failed: ${raw}`;
+        const error = mapAirdropError(err);
         setState({ ...IDLE, status: "error", error, faucetUrl: DEVNET_FAUCET_URL });
         return { ok: false, error, faucetUrl: DEVNET_FAUCET_URL };
       }
@@ -105,7 +101,7 @@ export function useDevnetMemo() {
         const lamports = await connection.getBalance(publicKey, "confirmed");
         if (lamports < MIN_MEMO_BALANCE_LAMPORTS) {
           return fail(
-            "Devnet balance is below 0.001 SOL. Request a devnet airdrop first.",
+            "Devnet balance is below 0.001 SOL. Get free devnet SOL at faucet.solana.com, then try again.",
             { faucetUrl: DEVNET_FAUCET_URL },
           );
         }
@@ -123,13 +119,7 @@ export function useDevnetMemo() {
         try {
           signed = await signTransaction(tx);
         } catch (err) {
-          return fail(
-            isRejection(err)
-              ? "Transaction request was rejected"
-              : err instanceof Error && err.message
-                ? err.message
-                : "Signing failed",
-          );
+          return fail(mapMemoError(err, isRejection(err)));
         }
 
         setState({ ...IDLE, status: "sending" });
@@ -153,12 +143,12 @@ export function useDevnetMemo() {
         }
         return fail(
           result.state === "failed"
-            ? `Transaction failed: ${result.error}`
+            ? "The devnet memo transaction failed onchain. Try again."
             : "Transaction was not confirmed within 45 seconds. Check the explorer link.",
           { signature, explorerUrl },
         );
       } catch (err) {
-        return fail(err instanceof Error ? err.message : "Memo transaction failed");
+        return fail(mapMemoError(err, isRejection(err)));
       }
     },
     [connection, publicKey, signTransaction],

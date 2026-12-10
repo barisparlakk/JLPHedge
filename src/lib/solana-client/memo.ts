@@ -12,9 +12,35 @@ export const MEMO_PROGRAM_ID = new PublicKey(
 );
 
 export const DEVNET_FAUCET_URL = "https://faucet.solana.com";
+export const AIRDROP_ERROR_MESSAGE =
+  "Devnet's faucet did not answer. Get free devnet SOL at faucet.solana.com, then try again.";
 export const MIN_MEMO_BALANCE_LAMPORTS = 1_000_000; // 0.001 SOL
 export const POLL_INTERVAL_MS = 1500;
 export const POLL_TIMEOUT_MS = 45_000;
+
+/** Maps any devnet airdrop failure to a single plain message; raw library text never reaches the UI. */
+export function mapAirdropError(_err?: unknown): string {
+  void _err;
+  return AIRDROP_ERROR_MESSAGE;
+}
+
+/** Maps any devnet memo failure to a plain message; raw library text never reaches the UI. */
+export function mapMemoError(err: unknown, rejected = false): string {
+  if (rejected) {
+    return "Transaction request was rejected";
+  }
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (/below 0\.001|insufficient|attempt to debit|0x1/i.test(raw)) {
+    return "Devnet balance is below 0.001 SOL. Get free devnet SOL at faucet.solana.com, then try again.";
+  }
+  if (/blockhash|expired/i.test(raw)) {
+    return "The devnet transaction expired before it landed. Try again.";
+  }
+  if (/429|rate|limit|too many/i.test(raw)) {
+    return "Solana devnet is busy right now. Wait a moment and try again.";
+  }
+  return "Could not write the memo to Solana devnet. Try again in a moment.";
+}
 
 export function explorerTxUrl(signature: string): string {
   return `https://explorer.solana.com/tx/${signature}?cluster=devnet`;

@@ -4,14 +4,15 @@ import {
   isFixtureMode,
   type SolanaCluster,
 } from "../../../../lib/server/env";
-import { fetchJson } from "../../../../lib/server/http";
-import { errorResponse, getModeFields } from "../../../../lib/server/route-utils";
+import { sanitizeErrorMessage } from "../../../../lib/server/http";
+import { getModeFields } from "../../../../lib/server/route-utils";
 import { getJlpSnapshotRaw } from "../../../../lib/server/solana";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 64 * 1024; // 64 KB
+const UPSTREAM_TIMEOUT_MS = 15_000;
 
 const MAINNET_ALLOWLIST = new Set([
   "getAccountInfo",
@@ -44,6 +45,33 @@ interface JsonRpcRequestBody {
   id?: string | number | null;
   method?: unknown;
   params?: unknown;
+}
+
+function extractJsonRpcError(
+  value: unknown,
+): { code: number; message: string } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  const err = (value as Record<string, unknown>).error;
+  if (!err || typeof err !== "object" || Array.isArray(err)) {
+    return null;
+  }
+  const code = (err as Record<string, unknown>).code;
+  const message = (err as Record<string, unknown>).message;
+  if (typeof code === "number" && Number.isFinite(code) && typeof message === "string") {
+    return { code, message: sanitizeErrorMessage(message) };
+  }
+  return null;
+}
+
+function tryParseJson(rawText: string): unknown {
+  if (!rawText) return null;
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return null;
+  }
 }
 
 function jsonRpcErrorResponse(
@@ -306,32 +334,84 @@ export async function POST(
     return handleFixtureRpc(reqId, rpcBody.method, rpcBody.params);
   }
 
-  try {
-    const targetUrl = getSolanaRpcUrl(cluster as SolanaCluster);
-    const upstreamPayload = {
-      jsonrpc: "2.0",
-      id: reqId ?? 1,
-      method: rpcBody.method,
-      ...(rpcBody.params !== undefined ? { params: rpcBody.params } : {}),
-    };
+  const targetUrl = getSolanaRpcUrl(cluster as SolanaCluster);
+  const upstreamPayload = {
+    jsonrpc: "2.0",
+    id: reqId ?? 1,
+    method: rpcBody.method,
+    ...(rpcBody.params !== undefined ? { params: rpcBody.params } : {}),
+  };
 
-    const upstreamResult = await fetchJson<Record<string, unknown>>(
-      targetUrl,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(upstreamPayload),
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(targetUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
       },
-      {
-        upstream: "solana-rpc",
-      },
-    );
+      body: JSON.stringify(upstreamPayload),
+      signal: controller.signal,
+    });
+
+    const rawText = await response.text().catch(() => "");
+    const parsedUpstream = tryParseJson(rawText);
+    const upstreamRpcErr = extractJsonRpcError(parsedUpstream);
+
+    if (!response.ok) {
+      if (upstreamRpcErr) {
+        return jsonRpcErrorResponse(
+          reqId,
+          upstreamRpcErr.code,
+          upstreamRpcErr.message,
+          200,
+        );
+      }
+      if (response.status === 429) {
+        return jsonRpcErrorResponse(
+          reqId,
+          -32029,
+          "Solana RPC rate limited (HTTP 429)",
+          200,
+        );
+      }
+      return jsonRpcErrorResponse(
+        reqId,
+        -32002,
+        `Solana RPC responded with HTTP ${response.status}`,
+        200,
+      );
+    }
+
+    if (upstreamRpcErr) {
+      return jsonRpcErrorResponse(
+        reqId,
+        upstreamRpcErr.code,
+        upstreamRpcErr.message,
+        200,
+      );
+    }
+
+    if (
+      !parsedUpstream ||
+      typeof parsedUpstream !== "object" ||
+      Array.isArray(parsedUpstream) ||
+      !("result" in parsedUpstream)
+    ) {
+      return jsonRpcErrorResponse(
+        reqId,
+        -32002,
+        "Solana RPC returned an invalid response",
+        200,
+      );
+    }
 
     return NextResponse.json(
       {
-        ...upstreamResult,
+        jsonrpc: "2.0",
+        id: reqId,
+        ...(parsedUpstream as Record<string, unknown>),
         ...getModeFields(),
       },
       {
@@ -340,6 +420,18 @@ export async function POST(
       },
     );
   } catch (error) {
-    return errorResponse(error, "solana-rpc");
+    const isAbort =
+      error instanceof Error &&
+      (error.name === "AbortError" || error.name === "TimeoutError");
+    return jsonRpcErrorResponse(
+      reqId,
+      isAbort ? -32004 : -32002,
+      isAbort
+        ? "Solana RPC request timed out"
+        : "Solana RPC network request failed",
+      200,
+    );
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -2,7 +2,10 @@ import nacl from "tweetnacl";
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
 import {
+  AIRDROP_ERROR_MESSAGE,
   buildMemoTransaction,
+  mapAirdropError,
+  mapMemoError,
   MEMO_PROGRAM_ID,
   waitForSignature,
 } from "../../src/lib/solana-client/memo";
@@ -79,5 +82,44 @@ describe("waitForSignature", () => {
     const res = await waitForSignature(src, "sig", fakeClock());
     expect(res).toEqual({ state: "timeout" });
     expect(src.calls).toBe(31);
+  });
+});
+
+describe("devnet error message mapping", () => {
+  it("maps every airdrop failure to the plain faucet message and never leaks raw library text", () => {
+    const rawErrors: unknown[] = [
+      new Error("Expected the value to satisfy a union of `type | type`"),
+      new Error("airdrop to 5BUw... failed: Solana RPC responded with HTTP 410"),
+      new Error("429 Too Many Requests"),
+      new Error("Airdrop was not confirmed in time"),
+      "raw string error",
+      null,
+      undefined,
+    ];
+    for (const err of rawErrors) {
+      const msg = mapAirdropError(err);
+      expect(msg).toBe(AIRDROP_ERROR_MESSAGE);
+      expect(msg).toBe(
+        "Devnet's faucet did not answer. Get free devnet SOL at faucet.solana.com, then try again.",
+      );
+      expect(msg).not.toContain("union");
+      expect(msg).not.toContain("410");
+    }
+  });
+
+  it("maps memo errors cleanly without exposing raw library text", () => {
+    expect(mapMemoError(new Error("User rejected the request"), true)).toBe(
+      "Transaction request was rejected",
+    );
+    expect(mapMemoError(new Error("Attempt to debit an account but found no record of a prior credit"))).toContain(
+      "faucet.solana.com",
+    );
+    expect(mapMemoError(new Error("Blockhash not found"))).toContain("expired");
+    expect(mapMemoError(new Error("429 Too Many Requests"))).toContain("busy");
+    const generic = mapMemoError(
+      new Error("Expected the value to satisfy a union of `type | type`"),
+    );
+    expect(generic).not.toContain("union");
+    expect(generic).toContain("Could not write the memo");
   });
 });

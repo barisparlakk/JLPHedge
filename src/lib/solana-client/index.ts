@@ -11,4 +11,12 @@ export {
   sha256Hex,
   type HedgePolicy,
 } from "./policy";
-export { buildMemoTransaction, explorerTxUrl, waitForSignature } from "./memo";
+export {
+  AIRDROP_ERROR_MESSAGE,
+  buildMemoTransaction,
+  DEVNET_FAUCET_URL,
+  explorerTxUrl,
+  mapAirdropError,
+  mapMemoError,
+  waitForSignature,
+} from "./memo";

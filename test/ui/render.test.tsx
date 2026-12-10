@@ -95,6 +95,7 @@ describe("desk sections render from the fixture model", () => {
     expect(html).toContain("Data provided by CoinGecko");
     expect(html).toContain("Signing is free and moves no funds");
     expect(html).toContain("Sign this policy");
+    expect(html).toContain("https://faucet.solana.com");
   });
 
   it("leads with the net yield as one numeral and sets it against the unhedged yield and replay", () => {

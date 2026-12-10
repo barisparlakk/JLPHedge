@@ -1,3 +1,4 @@
+import { Connection, Keypair, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -157,5 +158,126 @@ describe("POST /api/rpc/[cluster] proxy", () => {
 
     expect(res.status).toBe(413);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("wraps an upstream 410 HTML body as a JSON-RPC error with the request id (no superstruct error in web3.js)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("<html><body>410 Gone</body></html>", {
+        status: 410,
+        headers: { "content-type": "text/html" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await postRpcRoute(
+      new Request("http://localhost/api/rpc/devnet", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "airdrop-1",
+          method: "requestAirdrop",
+          params: ["5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq", LAMPORTS_PER_SOL],
+        }),
+      }),
+      { params: Promise.resolve({ cluster: "devnet" }) },
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      jsonrpc: string;
+      id: string;
+      error: { code: number; message: string };
+    };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.id).toBe("airdrop-1");
+    expect(body.error.code).toBeLessThanOrEqual(-32000);
+    expect(body.error.code).toBeGreaterThanOrEqual(-32099);
+    expect(body.error.message).toContain("410");
+
+    // End-to-end check with real @solana/web3.js Connection: throws SolanaJSONRPCError, not superstruct union error
+    const conn = new Connection("http://localhost/api/rpc/devnet", {
+      commitment: "confirmed",
+      fetch: (async (_url: unknown, init?: RequestInit) =>
+        postRpcRoute(
+          new Request("http://localhost/api/rpc/devnet", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: String(init?.body ?? ""),
+          }),
+          { params: Promise.resolve({ cluster: "devnet" }) },
+        )) as unknown as typeof fetch,
+    });
+    await expect(
+      conn.requestAirdrop(Keypair.generate().publicKey, LAMPORTS_PER_SOL),
+    ).rejects.toThrow(/Solana RPC responded with HTTP 410/);
+  });
+
+  it("wraps an upstream 429 plain-text response as a JSON-RPC error with the request id", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("Too Many Requests", {
+        status: 429,
+        headers: { "content-type": "text/plain" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await postRpcRoute(
+      new Request("http://localhost/api/rpc/devnet", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "getBalance", params: [] }),
+      }),
+      { params: Promise.resolve({ cluster: "devnet" }) },
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      jsonrpc: string;
+      id: number;
+      error: { code: number; message: string };
+    };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.id).toBe(99);
+    expect(body.error.code).toBe(-32029);
+    expect(body.error.message).toContain("429");
+  });
+
+  it("passes through upstream JSON-RPC error code and message on non-200 HTTP status", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 55,
+          error: { code: -32602, message: "Invalid param: bad pubkey" },
+        }),
+        { status: 400, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await postRpcRoute(
+      new Request("http://localhost/api/rpc/devnet", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: "req-55",
+          method: "requestAirdrop",
+          params: ["bad"],
+        }),
+      }),
+      { params: Promise.resolve({ cluster: "devnet" }) },
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      jsonrpc: string;
+      id: string;
+      error: { code: number; message: string };
+    };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.id).toBe("req-55");
+    expect(body.error).toEqual({ code: -32602, message: "Invalid param: bad pubkey" });
   });
 });

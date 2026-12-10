@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import type { AprSource, AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
 import { useDevnetMemo, useSignPolicy, type HedgePolicy } from "../../lib/solana-client";
 import { Num } from "./How";
-import { money, moneySigned, percent, percentSigned } from "./fmt";
+import { money, moneySigned, percent, percentSigned, shortAddress } from "./fmt";
 import shared from "./shared.module.css";
 import styles from "./Ticket.module.css";
 
@@ -113,10 +113,36 @@ export function SignButton({ s }: { s: Signer }) {
   );
 }
 
+function renderFaucetMessage(message: string, faucetUrl: string): ReactNode {
+  const token = "faucet.solana.com";
+  const idx = message.indexOf(token);
+  if (idx === -1) return message;
+  return (
+    <>
+      {message.slice(0, idx)}
+      <a href={faucetUrl} target="_blank" rel="noreferrer">
+        {token}
+      </a>
+      {message.slice(idx + token.length)}
+    </>
+  );
+}
+
 /** What signing produced, and the optional devnet memo flow. */
 export function SignDetail({ s }: { s: Signer }) {
   const { sign, memo, publicKey, connected } = s;
   const signed = sign.status === "done" && Boolean(sign.valid) && Boolean(sign.hash);
+  const [copiedAddress, setCopiedAddress] = useState(false);
+  const address = publicKey?.toBase58() ?? null;
+
+  const copyAddress = () => {
+    if (!address || typeof navigator === "undefined" || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(address).then(() => {
+      setCopiedAddress(true);
+      window.setTimeout(() => setCopiedAddress(false), 1800);
+    });
+  };
+
   return (
     <div className={styles.detailBox}>
       {sign.status === "error" && sign.error && (
@@ -139,14 +165,38 @@ export function SignDetail({ s }: { s: Signer }) {
         <div className={styles.devnetBody}>
           <p className={shared.hint}>
             Stores the policy hash in an SPL Memo on Solana devnet so anyone can verify it later.
-            Costs a fraction of a cent in devnet SOL.
+            Needs a little free devnet SOL from{" "}
+            <a href={memo.faucetUrl} target="_blank" rel="noreferrer">
+              faucet.solana.com
+            </a>
+            .
           </p>
+          {address && (
+            <div className={styles.devnetAddressRow}>
+              <span className={styles.devnetAddress} title={address}>
+                Wallet: <strong>{shortAddress(address)}</strong>
+              </span>
+              <button
+                type="button"
+                className={shared.linkButton}
+                onClick={copyAddress}
+              >
+                {copiedAddress ? "Copied" : "Copy address"}
+              </button>
+            </div>
+          )}
           <div className={styles.buttons}>
             <button
               type="button"
               className={shared.buttonQuiet}
               disabled={!signed || s.busyMemo || !connected}
-              onClick={() => sign.hash && void memo.writeMemo(sign.hash)}
+              onClick={async () => {
+                if (!sign.hash) return;
+                await memo.writeMemo(sign.hash);
+                if (publicKey) {
+                  s.setDevnetSol(await memo.balance(publicKey).catch(() => null));
+                }
+              }}
             >
               {memo.status === "building" || memo.status === "signing" || memo.status === "sending"
                 ? "Writing to devnet"
@@ -154,7 +204,7 @@ export function SignDetail({ s }: { s: Signer }) {
                   ? "Confirming"
                   : "Write to devnet"}
             </button>
-            {memo.faucetUrl && publicKey && (
+            {publicKey && (
               <button
                 type="button"
                 className={shared.buttonQuiet}
@@ -174,12 +224,7 @@ export function SignDetail({ s }: { s: Signer }) {
           )}
           {memo.status === "error" && memo.error && (
             <p className={styles.bad} role="alert">
-              {memo.error}{" "}
-              {memo.faucetUrl && (
-                <a href={memo.faucetUrl} target="_blank" rel="noreferrer">
-                  Open the devnet faucet
-                </a>
-              )}
+              {renderFaucetMessage(memo.error, memo.faucetUrl)}
             </p>
           )}
           {memo.status === "confirmed" && memo.explorerUrl && (

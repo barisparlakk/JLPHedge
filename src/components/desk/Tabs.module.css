@@ -1,0 +1,32 @@
+.list {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--edge);
+}
+
+.tab {
+  min-width: 4.5rem;
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font-weight: 560;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 680;
+  border-bottom-color: var(--hedge);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.panel {
+  padding-top: 1rem;
+}

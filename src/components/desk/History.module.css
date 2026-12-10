@@ -1,0 +1,163 @@
+.range {
+  margin: 0.75rem 0 0.5rem;
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+
+.chartWrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  touch-action: pan-y;
+}
+
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.zero {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.total {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.basket {
+  stroke: var(--exposure);
+}
+
+.fees {
+  stroke: var(--fees);
+}
+
+.residual {
+  stroke: var(--residual);
+}
+
+.dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.dot.total {
+  fill: var(--ink);
+}
+
+.dot.basket {
+  fill: var(--exposure);
+}
+
+.dot.fees {
+  fill: var(--fees);
+}
+
+.dot.residual {
+  fill: var(--residual);
+}
+
+.leader {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+.endLabel {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 560;
+}
+
+.cross {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.tip {
+  position: absolute;
+  top: 0.75rem;
+  min-width: 9.5rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  font-size: var(--step--1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tipDate {
+  font-weight: 650;
+  margin-bottom: 0.25rem;
+}
+
+.tipRow {
+  display: grid;
+  grid-template-columns: 0.75rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.swatch {
+  width: 0.75rem;
+  height: 0.1875rem;
+}
+
+.sw_total {
+  background: var(--ink);
+}
+
+.sw_basket {
+  background: var(--exposure);
+}
+
+.sw_fees {
+  background: var(--fees);
+}
+
+.sw_residual {
+  background: var(--residual);
+}
+
+.totals {
+  max-width: 36rem;
+  margin-top: 1rem;
+}
+
+.totals :global(th[scope="row"]) {
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+}
+
+.beta {
+  margin-top: 1.75rem;
+}
+
+.beta > p {
+  max-width: 62ch;
+  margin-bottom: 0.75rem;
+}

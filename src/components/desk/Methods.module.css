@@ -1,0 +1,63 @@
+.gap {
+  margin-top: 2rem;
+}
+
+.formulas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem 2rem;
+}
+
+.formula {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.formula dt {
+  font-weight: 650;
+}
+
+.formula dd {
+  margin: 0;
+}
+
+.expression {
+  padding: 0.375rem 0.625rem;
+  background: var(--paper-2);
+  border-radius: var(--radius);
+  font-size: var(--step--1);
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+
+.explain {
+  color: var(--ink-2);
+  font-size: var(--step--1);
+  text-align: left;
+}
+
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem 2rem;
+}
+
+.sources li {
+  display: grid;
+  gap: 0.125rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--rule);
+  min-width: 0;
+}
+
+.sourceHead {
+  font-size: var(--step--1);
+}
+
+.sourceMeta {
+  font-size: var(--step--1);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}

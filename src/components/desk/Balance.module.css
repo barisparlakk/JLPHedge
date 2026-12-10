@@ -1,0 +1,138 @@
+.wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.spine {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.origin {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.rowLabel {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.value {
+  fill: var(--ink);
+  font-size: 13px;
+  transition: transform var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.tick {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
+.exposure {
+  fill: var(--exposure);
+  transition:
+    width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
+    x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.hedge {
+  fill: var(--hedge);
+  transition:
+    width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
+    x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.residual {
+  stroke: var(--residual);
+  stroke-width: 1;
+  transition:
+    width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1),
+    x var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.residualKey {
+  stroke: var(--residual);
+  stroke-width: 1;
+}
+
+.stable {
+  fill: var(--ink-3);
+  fill-opacity: 0.35;
+  transition: width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.naive {
+  fill: none;
+  stroke: var(--naive);
+  stroke-width: 1.5;
+  transition: width var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.hatchGround {
+  fill: var(--paper);
+}
+
+.hatchLine {
+  stroke: var(--residual);
+  stroke-width: 2;
+}
+
+.needle {
+  transition: transform var(--draw) cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.needleLine {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.needleHead {
+  fill: var(--ink);
+}
+
+.needleText {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin-top: 0.75rem;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.yield {
+  margin: -0.5rem 0 1.25rem;
+  font-size: var(--step-1);
+}

@@ -1,0 +1,199 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+import type { AssetSymbol, DeskInputs, DeskModel, VenueRow } from "../../lib/desk";
+import { COINGECKO_HREF } from "./context";
+import { How } from "./How";
+import { intervalLabel, money, moneyCompact, percent, percentSigned } from "./fmt";
+import shared from "./shared.module.css";
+import { Tabs } from "./Tabs";
+import styles from "./Venues.module.css";
+
+const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
+const COLLAPSED = 8;
+
+export function Venues({
+  model,
+  inputs,
+  onChange,
+  failed,
+  onRetry,
+}: {
+  model: DeskModel;
+  inputs: DeskInputs;
+  onChange: (patch: Partial<DeskInputs>) => void;
+  failed?: string;
+  onRetry: () => void;
+}) {
+  const [asset, setAsset] = useState<AssetSymbol>("SOL");
+  const [showAll, setShowAll] = useState(false);
+  const uid = useId();
+  const attribution = model.sources.find((s) => s.id === "cg-derivatives")?.attribution ?? {
+    text: "Data provided by CoinGecko",
+    href: COINGECKO_HREF,
+  };
+
+  const rows: VenueRow[] = useMemo(
+    () => [...model.venues[asset]].sort((a, b) => b.netApyIfUsedPct - a.netApyIfUsedPct),
+    [model.venues, asset],
+  );
+  const visible = useMemo(() => {
+    if (showAll || rows.length <= COLLAPSED) return rows;
+    const head = rows.slice(0, COLLAPSED);
+    const selected = rows.find((r) => r.isSelected);
+    return selected && !head.includes(selected) ? [...head, selected] : head;
+  }, [rows, showAll]);
+
+  const consensus = model.consensusFundingAprPct[asset];
+  const hedged = inputs.hedgedAssets.includes(asset);
+  const chosen = inputs.venueByAsset[asset];
+
+  return (
+    <section className={shared.section} aria-labelledby={`${uid}-h`}>
+      <h2 id={`${uid}-h`} className={shared.h2}>
+        Where to short
+      </h2>
+      <p className={shared.lede}>
+        Funding paid to shorts on each venue, from CoinGecko's perpetual tickers. Pick a row to use
+        that venue for the ticket.
+      </p>
+
+      {!model.meta.available.derivatives || failed ? (
+        <div className={shared.error} role="alert">
+          <span>
+            <strong>Venue funding did not load.</strong>{" "}
+            {failed ?? "Without it the ticket has no venue and funding is treated as zero."}
+          </span>
+          <button type="button" className={shared.buttonQuiet} onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <Tabs
+          label="Asset"
+          value={asset}
+          onChange={(a) => {
+            setAsset(a);
+            setShowAll(false);
+          }}
+          tabs={ASSETS.map((a) => ({ id: a, label: a }))}
+        >
+          <p className={styles.consensus}>
+            Consensus {asset} funding across venues with enough open interest:{" "}
+            <strong>{percentSigned(consensus.value)} a year</strong>{" "}
+            <How figure={consensus} label={`${asset} consensus funding`} />
+            {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
+          </p>
+
+          <div className={shared.tableWrap} role="radiogroup" aria-label={`${asset} venue`}>
+            <table className={`${shared.table} ${shared.stack}`}>
+              <caption className={shared.srOnly}>
+                {asset} perpetual venues, best net yield first
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Market</th>
+                  <th scope="col">Funding per interval</th>
+                  <th scope="col">Interval</th>
+                  <th scope="col">Funding APR</th>
+                  <th scope="col">Basis</th>
+                  <th scope="col">Open interest</th>
+                  <th scope="col">Net yield if used</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((r) => {
+                  const rid = `${uid}-${asset}-${r.market}`;
+                  return (
+                    <tr key={r.market + r.symbol} data-selected={r.isSelected}>
+                      <td data-primary="true">
+                        <label className={styles.pick} htmlFor={rid}>
+                          <input
+                            id={rid}
+                            type="radio"
+                            name={`${uid}-${asset}`}
+                            checked={r.isSelected}
+                            onChange={() =>
+                              onChange({
+                                venueByAsset: { ...inputs.venueByAsset, [asset]: r.market },
+                              })
+                            }
+                          />
+                          <span className={styles.dot} aria-hidden="true" />
+                          <span className={styles.name}>
+                            {r.market}
+                            {r.isSolanaNative && <span className={shared.tag}>Solana</span>}
+                            {r.isBest && <span className={shared.tag}>Best</span>}
+                          </span>
+                        </label>
+                      </td>
+                      <td data-label="Funding per interval" className={shared.num}>
+                        {percent(r.fundingRatePct, 4)}
+                      </td>
+                      <td data-label="Interval">
+                        {intervalLabel({
+                          hours: r.intervalHours,
+                          verified: r.intervalVerified,
+                          assumed: r.intervalAssumed,
+                        })}
+                      </td>
+                      <td data-label="Funding APR" className={shared.num}>
+                        {percentSigned(r.fundingAprPct, 1)}
+                      </td>
+                      <td data-label="Basis" className={shared.num}>
+                        {r.basisPct === null ? "None" : percentSigned(r.basisPct, 2)}
+                      </td>
+                      <td data-label="Open interest" className={shared.num}>
+                        {moneyCompact(r.openInterestUsd)}
+                      </td>
+                      <td data-label="Net yield if used" className={shared.num}>
+                        {percent(r.netApyIfUsedPct, 1)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className={styles.actions}>
+            {rows.length > COLLAPSED && (
+              <button
+                type="button"
+                className={shared.linkButton}
+                onClick={() => setShowAll((s) => !s)}
+              >
+                {showAll ? "Show fewer venues" : `Show all ${rows.length} venues`}
+              </button>
+            )}
+            {chosen && (
+              <button
+                type="button"
+                className={shared.linkButton}
+                onClick={() => {
+                  const next = { ...inputs.venueByAsset };
+                  delete next[asset];
+                  onChange({ venueByAsset: next });
+                }}
+              >
+                Go back to the best venue
+              </button>
+            )}
+          </div>
+          <p className={shared.note}>
+            Net yield if used is the whole-position yield on capital with this venue standing in for{" "}
+            {asset} and the other legs unchanged. Basis is the perpetual's premium to spot. Funding
+            intervals marked "standard, not checked" are the usual 8 hours; the venue did not
+            confirm them.
+          </p>
+          <p className={shared.attribution}>
+            <a href={attribution.href} target="_blank" rel="noreferrer">
+              {attribution.text}
+            </a>
+            . Net yield is calculated by JLPHedge.
+          </p>
+        </Tabs>
+      )}
+    </section>
+  );
+}

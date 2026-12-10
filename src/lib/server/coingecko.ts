@@ -467,3 +467,59 @@ export async function getPoolOhlcv(
     source: makeSource(endpoint, cacheTtlSec),
   };
 }
+
+export interface CoingeckoTopHolder {
+  rank: number;
+  address: string;
+  label: string | null;
+  amount: string;
+  percentage: string;
+  value: string;
+}
+
+export interface CoingeckoTopHoldersResponse {
+  data: {
+    id?: string;
+    type?: string;
+    attributes: {
+      last_updated_at?: string;
+      holders: CoingeckoTopHolder[];
+    };
+  };
+}
+
+export async function getJlpTopHolders(
+  limit = 20,
+): Promise<CoingeckoResponse<CoingeckoTopHoldersResponse>> {
+  const endpoint = `/onchain/networks/solana/tokens/${JLP_MINT_PUBKEY}/top_holders`;
+  const cacheTtlSec = 600;
+
+  if (isFixtureMode()) {
+    const raw = readFixtureJson<CoingeckoTopHoldersResponse>(
+      "coingecko",
+      "jlp-top-holders.json",
+    );
+    return {
+      data: {
+        ...raw,
+        data: {
+          ...raw.data,
+          attributes: {
+            ...raw.data.attributes,
+            holders: raw.data.attributes.holders.slice(0, limit),
+          },
+        },
+      },
+      source: makeSource(endpoint, cacheTtlSec),
+    };
+  }
+
+  const data = await cgFetch<CoingeckoTopHoldersResponse>(
+    `${endpoint}?holders=${Math.floor(limit)}`,
+    cacheTtlSec,
+  );
+  return {
+    data,
+    source: makeSource(endpoint, cacheTtlSec),
+  };
+}

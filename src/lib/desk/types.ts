@@ -1,0 +1,257 @@
+/**
+ * The desk view model contract. The UI renders ONLY a `DeskModel` produced by `buildDeskModel`.
+ * Fields may be added; existing fields must never be renamed or removed.
+ */
+
+export type AssetSymbol = "SOL" | "ETH" | "BTC";
+export type AprSource =
+  | "jupiter_weekly"
+  | "trailing_7d"
+  | "trailing_30d"
+  | "trailing_365d";
+
+export interface SourceRef {
+  id: string;
+  label: string;
+  provider: "CoinGecko" | "Solana mainnet" | "Jupiter" | "DeFiLlama" | "JLPHedge";
+  endpoint: string;
+  fetchedAt: string;
+  attribution?: { text: string; href: string };
+}
+
+export interface Figure {
+  value: number;
+  unit: "usd" | "pct" | "tokens" | "ratio" | "count" | "days";
+  formulaId?: string;
+  sourceIds: string[];
+  /** true = our calculation, not a CoinGecko/Jupiter field */
+  computedByUs: boolean;
+}
+
+export interface DeskInputs {
+  jlpAmount: number;
+  /** 0..1.5 */
+  hedgeRatio: number;
+  hedgedAssets: AssetSymbol[];
+  /**
+   * CoinGecko market name per asset. A missing entry means "best venue with a non-assumed funding
+   * interval", resolved by `buildDeskModel` from the live matrix.
+   */
+  venueByAsset: Partial<Record<AssetSymbol, string>>;
+  aprSource: AprSource;
+  leverage: number;
+  takerFeeBps: number;
+  slippageBps: number;
+  /** 0.02 | 0.05 | 0.10 */
+  bandPct: number;
+  decompositionWindow: 30 | 90 | 180 | 365 | "all";
+}
+
+/**
+ * jlpAmount 10000, hedgeRatio 1, all 3 assets, venues = best per asset (empty map, resolved at build time),
+ * aprSource "trailing_30d", leverage 3, takerFeeBps 5, slippageBps 3, bandPct 0.05, window 365.
+ */
+export const DEFAULT_INPUTS: DeskInputs = {
+  jlpAmount: 10_000,
+  hedgeRatio: 1,
+  hedgedAssets: ["SOL", "ETH", "BTC"],
+  venueByAsset: {},
+  aprSource: "trailing_30d",
+  leverage: 3,
+  takerFeeBps: 5,
+  slippageBps: 3,
+  bandPct: 0.05,
+  decompositionWindow: 365,
+};
+
+/** Raw JSON of the 4 routes: /api/pool, /api/market/derivatives, /api/market/history?days=all, /api/market/jlp. */
+export interface DeskPayloads {
+  pool: unknown;
+  derivatives: unknown;
+  history: unknown;
+  jlp: unknown;
+}
+
+export interface DeskAsset {
+  symbol: string;
+  mint: string;
+  isStable: boolean;
+  priceUsd: Figure;
+  weightPct: Figure;
+  deltaSharePct: Figure;
+  netDeltaTokens: Figure;
+  netDeltaUsd: Figure;
+  ownedTokens: Figure;
+  lockedTokens: Figure;
+  debtTokens: Figure;
+  stakedTokens: Figure;
+  vaultTokens: Figure;
+  vaultCheck: { diffPct: number; explained: string };
+  utilizationPct: Figure;
+  borrowAprPct: Figure;
+}
+
+export interface TicketLine {
+  symbol: AssetSymbol;
+  side: "short";
+  tokens: Figure;
+  notionalUsd: Figure;
+  naiveNotionalUsd: Figure;
+  /** CoinGecko market name */
+  venue: string;
+  fundingAprPct: Figure;
+  intervalHours: number;
+  intervalAssumed: boolean;
+  /** True only when the interval is explicitly verified (stricter than "not assumed"). */
+  intervalVerified: boolean;
+  marginUsd: Figure;
+  /** e.g. "Short 1,204.5 SOL on Hyperliquid" */
+  text: string;
+}
+
+export interface VenueRow {
+  market: string;
+  symbol: string;
+  fundingRatePct: number;
+  intervalHours: number;
+  intervalAssumed: boolean;
+  intervalVerified: boolean;
+  fundingAprPct: number;
+  basisPct: number | null;
+  spreadPct: number | null;
+  openInterestUsd: number;
+  volume24hUsd: number | null;
+  /** Net APY on capital (%) if this contract replaced the selected one for its asset, other legs unchanged. */
+  netApyIfUsedPct: number;
+  isSelected: boolean;
+  isBest: boolean;
+  /** Phoenix, Pacifica, GMX Perpetuals V2 (Solana), Jupiter */
+  isSolanaNative: boolean;
+}
+
+export interface BandRow {
+  /** null = never rebalance */
+  bandPct: number | null;
+  rebalances: number;
+  costUsd: number;
+  fundingUsd: number;
+  annualizedReturnPct: number;
+  annualizedReturnExFundingPct: number;
+  trackingErrorDailyPct: number;
+  maxDrawdownPct: number;
+  worstDayPct: number;
+  isSelected: boolean;
+  /** Added: `annualizedReturnPct - annualizedReturnExFundingPct`, percentage points per year. */
+  fundingContributionPct: number;
+  /** Added: sum of absolute rebalance trade notionals. */
+  tradedNotionalUsd: number;
+  /** Added: final equity in USD. */
+  finalEquityUsd: number;
+}
+
+export interface DeskModel {
+  meta: {
+    mode: "live" | "fixture";
+    capturedAt?: string;
+    slot: number;
+    builtAt: string;
+    warnings: string[];
+    /** Added: which optional payloads produced usable data. */
+    available: { jlp: boolean; history: boolean; derivatives: boolean };
+  };
+  pool: {
+    aumUsd: Figure;
+    recomputedAumUsd: Figure;
+    /** recomputed vs onchain */
+    aumCheckPct: Figure;
+    jupiterAumUsd: Figure | null;
+    aumVsJupiterPct: Figure | null;
+    navUsd: Figure;
+    jupiterNavUsd: Figure | null;
+    /** CoinGecko onchain; null when the jlp payload is missing */
+    dexPriceUsd: Figure | null;
+    /** (dex - nav) / nav; null when `dexPriceUsd` is null */
+    dexPremiumPct: Figure | null;
+    jlpSupply: Figure;
+    apr: Record<AprSource, Figure | null>;
+    /** pool.poolApr.feeAprBps */
+    onchainFeeAprPct: Figure;
+  };
+  assets: DeskAsset[];
+  position: { jlpAmount: number; positionUsd: Figure; shareOfPoolPct: Figure };
+  balance: {
+    exposure: Array<{ symbol: AssetSymbol; usd: number }>;
+    hedge: Array<{ symbol: AssetSymbol; usd: number; naiveUsd: number; tokens: number }>;
+    stableUsd: number;
+    netDeltaAfterHedgeUsd: number;
+    netDeltaAfterHedgePct: number;
+  };
+  ticket: TicketLine[];
+  venues: Record<AssetSymbol, VenueRow[]>;
+  consensusFundingAprPct: Record<AssetSymbol, Figure>;
+  apy: {
+    jlpYieldUsd: Figure;
+    fundingUsd: Figure;
+    tradingCostUsd: Figure;
+    marginUsd: Figure;
+    capitalUsd: Figure;
+    netUsd: Figure;
+    netApyOnCapitalPct: Figure;
+    netApyOnPositionPct: Figure;
+    unhedgedApyPct: Figure;
+    aprSourceUsed: AprSource;
+    /** Added: annual rebalance turnover (× short notional) implied by the selected band's backtest. */
+    turnoverPerYear: number;
+    /** Added: where `turnoverPerYear` came from. */
+    turnoverBasis: "selected_band_backtest" | "default_assumption";
+  };
+  decomposition: {
+    window: DeskInputs["decompositionWindow"];
+    startDate: string;
+    endDate: string;
+    startReason: string;
+    totals: { totalPct: Figure; basketPct: Figure; feesPct: Figure; residualPct: Figure };
+    /** cumulative %, window only */
+    series: Array<{ date: string; total: number; basket: number; fees: number; residual: number }>;
+    betas: Array<{
+      symbol: AssetSymbol;
+      beta: number;
+      se: number;
+      t: number;
+      onchainDeltaShare: number;
+      noisy: boolean;
+    }>;
+    betaSum: { realized: number; se: number; onchain: number; z: number; agrees: boolean };
+    r2: number;
+    /** Added: exact compounded JLP return over the window (%), which is not the sum of the parts. */
+    compoundedTotalPct: Figure;
+    /** Added: days in the window. */
+    days: number;
+  };
+  bands: {
+    params: {
+      positionUsd: number;
+      feeBps: number;
+      slipBps: number;
+      fundingAprByAsset: Record<AssetSymbol, number>;
+      /** Added: hedge targets used by the backtest (`onchain deltaShare × hedgeRatio`, 0 if unhedged). */
+      targetBetas: Record<AssetSymbol, number>;
+      /** Added */
+      days: number;
+      fundingAssumption: "assumed constant";
+    };
+    rows: BandRow[];
+    curves: Array<{ bandPct: number | null; points: Array<{ date: string; equity: number }> }>;
+  };
+  scenarios: Array<{
+    shockPct: number;
+    navChangePct: number;
+    hedgePnlPct: number;
+    netPct: number;
+    rehedgeUsd: Record<AssetSymbol, number>;
+  }>;
+  /** reserved, filled by another task */
+  holders?: undefined;
+  formulas: Record<string, { title: string; expression: string; explanation: string }>;
+  sources: SourceRef[];
+}

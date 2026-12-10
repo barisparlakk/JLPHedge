@@ -7,7 +7,7 @@ unit tests and by `FIXTURE_MODE=1` for offline development. Nothing here is synt
 |---|---|
 | `mainnet/snapshot.json` | Solana mainnet RPC: Jupiter Perps Pool `5BUwFW4…`, its custody accounts, custody SPL vaults, JLP mint supply |
 | `mainnet/jupiter-jlp-info.json` | `https://perps-api.jup.ag/v1/jlp-info` (independent cross-check) |
-| `coingecko/*.json` | CoinGecko API (Analyst): `/derivatives` (all pages), `/derivatives/underlyings`, `/coins/{id}/market_chart/range` (JLP, SOL, ETH, BTC from 2024-01-01), `/simple/price`, onchain JLP token price, JLP pools, JLP/SOL Orca pool OHLCV (hour, day) |
+| `coingecko/*.json` | CoinGecko API (Analyst): `/derivatives` (all pages), `/derivatives/underlyings`, `/coins/{id}/market_chart/range` (JLP, SOL, ETH, BTC from 2024-01-01), `/simple/price`, onchain JLP token price, JLP pools, JLP top holders, JLP/SOL Orca pool OHLCV (hour, day) |
 | `external/defillama-*.json` | DeFiLlama Jupiter Perps daily fees, revenue and supply-side (LP) revenue |
 | `external/okx-funding-btc.json` | OKX public funding rate, used to verify CoinGecko's `funding_rate` unit (percent per interval) |
 

@@ -10,7 +10,7 @@ It places no trades and holds no funds.
 
 ![The desk: net yield, the balance between exposure and shorts, and the position panel](docs/screenshots/desk.png)
 
-![Venue funding, the return breakdown and the hedge ticket](docs/screenshots/venues.png)
+![Net yield line by line, venue funding and the hedge ticket](docs/screenshots/venues.png)
 
 ![Getting out: position size against JLP's DEX liquidity](docs/screenshots/exit.png)
 

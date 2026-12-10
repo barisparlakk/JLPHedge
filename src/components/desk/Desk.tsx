@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buildDeskModel, DEFAULT_INPUTS, type DeskInputs, type DeskModel } from "../../lib/desk";
 import { Balance } from "./Balance";
 import { Bands } from "./Bands";
@@ -85,6 +85,7 @@ export function Desk() {
   const data = useDeskData();
   const [inputs, setInputs] = useState<DeskInputs>(DEFAULT_INPUTS);
   const [source, setSource] = useState<PositionSource>("amount");
+  const rightColRef = useRef<HTMLElement>(null);
 
   const patch = useCallback(
     (p: Partial<DeskInputs>) => setInputs((prev) => ({ ...prev, ...p })),
@@ -101,6 +102,26 @@ export function Desk() {
   }, [data.status, data.payloads, inputs, data.nowIso]);
 
   const model = built && "model" in built ? built.model : null;
+  const hasModel = model !== null;
+
+  useEffect(() => {
+    const aside = rightColRef.current;
+    if (!aside) return;
+    const header = document.querySelector("header");
+    const sync = () => {
+      const panelH = Math.ceil(aside.getBoundingClientRect().height);
+      if (panelH > 0) aside.style.setProperty("--panel-h", `${panelH}px`);
+      if (header) {
+        const headerH = Math.ceil(header.getBoundingClientRect().height);
+        if (headerH > 0) aside.style.setProperty("--header-h", `${headerH}px`);
+      }
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(aside);
+    if (header) ro.observe(header);
+    return () => ro.disconnect();
+  }, [hasModel]);
   const retry = useCallback(
     (keys?: Parameters<typeof data.reload>[0]) => data.reload(keys),
     [data],
@@ -218,7 +239,11 @@ export function Desk() {
                   </div>
                 </div>
 
-                <aside className={styles.rightCol} aria-label="Hedge policy builder">
+                <aside
+                  ref={rightColRef}
+                  className={styles.rightCol}
+                  aria-label="Hedge policy builder"
+                >
                   <Controls
                     model={model}
                     inputs={inputs}

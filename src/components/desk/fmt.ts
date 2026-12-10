@@ -108,6 +108,17 @@ export function intervalLabel(h: { hours: number; verified: boolean; assumed: bo
   return base;
 }
 
+export function intervalLabelShort(h: {
+  hours: number;
+  verified: boolean;
+  assumed: boolean;
+}): string {
+  const base = `${plain(h.hours, 0)}h`;
+  if (h.assumed) return `${base}, assumed`;
+  if (!h.verified) return `${base}, unconfirmed`;
+  return base;
+}
+
 export function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
 }

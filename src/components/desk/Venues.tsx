@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import type { AssetSymbol, DeskInputs, DeskModel, VenueRow } from "../../lib/desk";
 import { COINGECKO_HREF } from "./context";
 import { How } from "./How";
-import { intervalLabel, moneyCompact, percent, percentSigned } from "./fmt";
+import { intervalLabel, intervalLabelShort, moneyCompact, percent, percentSigned } from "./fmt";
 import shared from "./shared.module.css";
 import { Tabs } from "./Tabs";
 import styles from "./Venues.module.css";
@@ -188,11 +188,20 @@ export function Venues({
                         {percent(r.fundingRatePct, 4)}
                       </td>
                       <td className={`${styles.intervalCell} ${styles.cellInterval}`}>
-                        {intervalLabel({
-                          hours: r.intervalHours,
-                          verified: r.intervalVerified,
-                          assumed: r.intervalAssumed,
-                        })}
+                        <span className={styles.intervalFull}>
+                          {intervalLabel({
+                            hours: r.intervalHours,
+                            verified: r.intervalVerified,
+                            assumed: r.intervalAssumed,
+                          })}
+                        </span>
+                        <span className={styles.intervalShort} aria-hidden="true">
+                          {intervalLabelShort({
+                            hours: r.intervalHours,
+                            verified: r.intervalVerified,
+                            assumed: r.intervalAssumed,
+                          })}
+                        </span>
                       </td>
                       <td
                         className={`${shared.num} ${styles.cellFunding} ${
@@ -209,6 +218,10 @@ export function Venues({
                       </td>
                       <td className={`${shared.num} ${styles.netCell} ${styles.cellNet}`}>
                         {percent(r.netApyIfUsedPct, 1)}
+                        <span className={styles.netMobileLabel} aria-hidden="true">
+                          {" "}
+                          net
+                        </span>
                       </td>
                     </tr>
                   );

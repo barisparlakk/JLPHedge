@@ -91,7 +91,7 @@ function ExitChart({ exit, navUsd }: { exit: DeskExit; navUsd: number }) {
   const candles = exit.candles;
   const W = Math.max(260, width);
   const narrow = W < 480;
-  const H = narrow ? 142 : 178;
+  const H = narrow ? 132 : 178;
   const M = { top: 22, right: narrow ? 80 : 108, bottom: 24, left: 48 };
   const pw = Math.max(80, W - M.left - M.right);
   const ph = H - M.top - M.bottom;

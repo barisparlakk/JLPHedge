@@ -24,7 +24,7 @@ import { Shocks } from "../../src/components/desk/Shocks";
 import { SignPolicy, Ticket } from "../../src/components/desk/Ticket";
 import { Venues } from "../../src/components/desk/Venues";
 import { YieldHero } from "../../src/components/desk/Yield";
-import { intervalLabel, parseAmount } from "../../src/components/desk/fmt";
+import { intervalLabel, intervalLabelShort, parseAmount } from "../../src/components/desk/fmt";
 import { FIXTURE_NOW, loadFixturePayloads } from "../desk/payloads";
 
 let payloads: DeskPayloads;
@@ -142,6 +142,11 @@ describe("desk sections render from the fixture model", () => {
       "8h, standard, not checked",
     );
     expect(intervalLabel({ hours: 8, verified: false, assumed: true })).toBe("8h, assumed");
+    expect(intervalLabelShort({ hours: 1, verified: true, assumed: false })).toBe("1h");
+    expect(intervalLabelShort({ hours: 8, verified: false, assumed: false })).toBe(
+      "8h, unconfirmed",
+    );
+    expect(intervalLabelShort({ hours: 8, verified: false, assumed: true })).toBe("8h, assumed");
   });
 
   it("states the funding assumption and the beta verdict from the model", () => {

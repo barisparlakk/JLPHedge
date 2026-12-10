@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 import type { AssetSymbol, DeskModel } from "../../lib/desk";
-import styles from "./Balance.module.css";
 import { money, percent, percentSigned, plain } from "./fmt";
 import { orderParts } from "./Orders";
 import shared from "./shared.module.css";
+import styles from "./Balance.module.css";
 import { niceTicks, useWidth } from "./useWidth";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];

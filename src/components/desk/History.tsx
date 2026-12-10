@@ -460,13 +460,15 @@ export function History({
           </div>
 
           <p className={shared.note}>{d.startReason}.</p>
-          <p className={shared.attribution}>
+          <div className={shared.attribution}>
+            <p>
+              JLP and spot prices from CoinGecko. Fee income is from DeFiLlama. The split is
+              calculated by JLPHedge.
+            </p>
             <a href={cg.href} target="_blank" rel="noreferrer">
               {cg.text}
-            </a>{" "}
-            for JLP and spot prices. Fee income is from DeFiLlama. The split is calculated by
-            JLPHedge.
-          </p>
+            </a>
+          </div>
         </>
       )}
     </section>

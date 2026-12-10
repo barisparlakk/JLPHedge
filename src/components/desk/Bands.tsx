@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
 import { formulaFigure } from "./context";
 import { How } from "./How";
@@ -15,6 +15,18 @@ function bandName(b: number | null): string {
   return b === null ? "Never rebalance" : `${percent(b * 100, 0)} band`;
 }
 
+function useCompactSparkline(): boolean {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 699px)");
+    const update = () => setCompact(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
 function CurveCard({
   curve,
   row,
@@ -22,6 +34,7 @@ function CurveCard({
   yMax,
   selected,
   selectable,
+  compact,
   onPick,
 }: {
   curve: DeskModel["bands"]["curves"][number];
@@ -30,14 +43,16 @@ function CurveCard({
   yMax: number;
   selected: boolean;
   selectable: boolean;
+  compact: boolean;
   onPick: () => void;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>(160);
   const W = Math.max(120, width);
-  const H = 76;
+  const H = compact ? 36 : 76;
   const pts = curve.points;
   const x = (i: number) => 4 + (i / Math.max(1, pts.length - 1)) * (W - 8);
-  const y = (v: number) => 8 + (1 - (v - yMin) / (yMax - yMin || 1)) * (H - 16);
+  const padY = compact ? 4 : 8;
+  const y = (v: number) => padY + (1 - (v - yMin) / (yMax - yMin || 1)) * (H - padY * 2);
   const d = pts
     .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.equity).toFixed(1)}`)
     .join(" ");
@@ -151,6 +166,7 @@ export function Bands({
   onRetry: () => void;
 }) {
   const uid = useId();
+  const compact = useCompactSparkline();
   const b = model.bands;
   const hasRows = b.rows.length > 0;
 
@@ -210,6 +226,7 @@ export function Bands({
                   yMax={domain.hi}
                   selected={selected}
                   selectable={canPick}
+                  compact={compact}
                   onPick={() => {
                     if (c.bandPct !== null) onChange({ bandPct: c.bandPct });
                   }}

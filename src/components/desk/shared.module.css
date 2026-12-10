@@ -16,15 +16,19 @@
 
 @media (max-width: 699px) {
   .card {
-    padding: 0.875rem;
+    padding: 0.75rem;
     border-radius: 12px;
   }
 
   .lede {
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.625rem;
   }
 
   .note {
+    margin-top: 0.45rem;
+  }
+
+  .attribution {
     margin-top: 0.5rem;
   }
 }
@@ -74,7 +78,12 @@
 .attribution {
   color: var(--ink-3);
   font-size: var(--step--2);
+  line-height: 1.45;
   margin-top: 0.75rem;
+}
+
+.attribution p {
+  line-height: 1.45;
 }
 
 .attribution a {

@@ -56,7 +56,7 @@ export async function sha256Hex(text: string): Promise<string> {
 }
 
 const NUMBER_FORMAT = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 2,
+  maximumFractionDigits: 4,
 });
 
 function pct(value: number): string {

@@ -78,6 +78,17 @@ describe("policyMessage and memoText", () => {
     expect(msg.length).toBeLessThan(2000);
   });
 
+  it("keeps four decimals so a small BTC leg is not rounded away", () => {
+    const small: HedgePolicy = {
+      ...policy,
+      navUsd: 3.3217,
+      legs: [{ symbol: "BTC", tokens: 0.0714, venue: "Hyperliquid" }],
+    };
+    const msg = policyMessage(small, "abc");
+    expect(msg).toContain("Short 0.0714 BTC on Hyperliquid");
+    expect(msg).toContain("(NAV $3.3217)");
+  });
+
   it("formats the memo", () => {
     expect(memoText("abc")).toBe("jlphedge:v1:abc");
   });

@@ -248,6 +248,8 @@ export interface DeskModel {
     navChangePct: number;
     hedgePnlPct: number;
     netPct: number;
+    /** Net result if the same assets were hedged by pool weight instead of net delta. */
+    naiveNetPct: number;
     rehedgeUsd: Record<AssetSymbol, number>;
   }>;
   /** reserved, filled by another task */

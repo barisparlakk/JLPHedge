@@ -60,6 +60,10 @@ export interface ShockAssetDelta {
    * Useful for sizing USD-denominated margin / notional drift.
    */
   notionalChangeUsd: number;
+  /** Weight-based short (custodyAum_i / price_i × hedgeRatio, scaled to the position) valued at the base price. */
+  naiveBaseShortUsd: number;
+  /** The same weight-based short valued at the shocked price. */
+  naiveMarkedShortUsd: number;
 }
 
 export interface ShockScenarioRow {
@@ -77,6 +81,10 @@ export interface ShockScenarioRow {
   staticHedgePnlPct: number;
   /** Combined hedged return in %: `navChangePct + staticHedgePnlPct`. */
   netHedgedPnlPct: number;
+  /** Hedge PnL in % if the shorts were sized from pool weights (custodyAum_i / price_i) instead of net delta. */
+  naiveHedgePnlPct: number;
+  /** `navChangePct + naiveHedgePnlPct`: what a weight-based hedge leaves you with. */
+  naiveNetPct: number;
   /** Per-non-stable-asset new net delta and re-hedge USD need after the shock. */
   assets: ShockAssetDelta[];
   /** Sum of `rehedgeUsd` across all non-stable assets. */
@@ -165,6 +173,9 @@ export function shockScenarios(
       baseNavUsd > 0 ? ((shockedNavUsd - baseNavUsd) / baseNavUsd) * 100 : 0;
 
     let staticHedgePnlPoolUsd = 0;
+    // Hedge sized from pool weights instead of net delta (what most JLP hedgers do):
+    // naiveShort_i = custodyAum_i / price_i × hedgeRatio, i.e. weight_i × AUM in tokens.
+    let naiveHedgePnlPoolUsd = 0;
     let totalRehedgeUsd = 0;
     const assets: ShockAssetDelta[] = [];
 
@@ -178,6 +189,15 @@ export function shockScenarios(
 
       staticHedgePnlPoolUsd +=
         -baseShortPoolTokens * (shockedPriceUsd - basePriceUsd);
+
+      const baseCustodyAumUsd = rawToNumber(
+        custodyAumUsd(custody, basePricesUsd6[custody.mint]!),
+        USD_DECIMALS,
+      );
+      const naiveShortPoolTokens =
+        basePriceUsd > 0 ? (baseCustodyAumUsd / basePriceUsd) * hedgeRatio : 0;
+      naiveHedgePnlPoolUsd +=
+        -naiveShortPoolTokens * (shockedPriceUsd - basePriceUsd);
 
       const shockedCustodyRaw = custodyAumUsd(
         custody,
@@ -214,12 +234,17 @@ export function shockScenarios(
         markedShortUsd,
         rehedgeUsd,
         notionalChangeUsd,
+        naiveBaseShortUsd: naiveShortPoolTokens * scale * basePriceUsd,
+        naiveMarkedShortUsd: naiveShortPoolTokens * scale * shockedPriceUsd,
       });
     }
 
     const staticHedgePnlPct =
       baseAumUsd > 0 ? (staticHedgePnlPoolUsd / baseAumUsd) * 100 : 0;
     const netHedgedPnlPct = navChangePct + staticHedgePnlPct;
+    const naiveHedgePnlPct =
+      baseAumUsd > 0 ? (naiveHedgePnlPoolUsd / baseAumUsd) * 100 : 0;
+    const naiveNetPct = navChangePct + naiveHedgePnlPct;
 
     return {
       shock,
@@ -232,6 +257,8 @@ export function shockScenarios(
       navChangePct,
       staticHedgePnlPct,
       netHedgedPnlPct,
+      naiveHedgePnlPct,
+      naiveNetPct,
       assets,
       totalRehedgeUsd,
       assumptions: SCENARIO_ASSUMPTIONS,

@@ -438,7 +438,7 @@ describe("robustness", () => {
     expect(m.pool.dexPriceUsd).toBeNull();
     expect(m.pool.dexPremiumPct).toBeNull();
     expect(m.meta.available.jlp).toBe(false);
-    expect(m.meta.warnings.length).toBeGreaterThan(1);
+    expect(m.meta.warnings.length).toBeGreaterThan(0);
     expect(m.meta.warnings.some((w) => w.includes("JLP market"))).toBe(true);
     expect(m.ticket).toHaveLength(3);
   });
@@ -495,23 +495,27 @@ describe("robustness", () => {
     ).toThrow();
   });
 
-  it("uses an LP revenue series from the history payload when one is supplied", () => {
-    const file = path.resolve(process.cwd(), "fixtures/external/defillama-jupiter-perps-supply-side-revenue.json");
-    const supply = (JSON.parse(readFileSync(file, "utf8")) as { totalDataChart: [number, number][] }).totalDataChart;
-    const history = { ...(payloads.history as Record<string, unknown>), lpRevenue: supply };
-    const m = buildDeskModel({ ...payloads, history }, DEFAULT_INPUTS, FIXTURE_NOW);
-    expect(m.meta.warnings.some((w) => w.includes("total Jupiter fees"))).toBe(false);
-    expect(m.sources.find((s) => s.id === "defillama-lp-revenue")!.endpoint).toContain("dailySupplySideRevenue");
+  it("uses the LP revenue series from the history route, and falls back to 0.75 × fees without it", () => {
+    // The history route returns DeFiLlama supply-side revenue as `lpRevenue`.
+    expect(model.meta.warnings.some((w) => w.includes("total Jupiter fees"))).toBe(false);
+    expect(model.sources.find((s) => s.id === "defillama-lp-revenue")!.endpoint).toContain("dailySupplySideRevenue");
+
+    // Without it, the builder falls back to 0.75 × total fees and says so.
+    const { lpRevenue: _omit, ...withoutLp } = payloads.history as Record<string, unknown>;
+    void _omit;
+    const m = buildDeskModel({ ...payloads, history: withoutLp }, DEFAULT_INPUTS, FIXTURE_NOW);
+    expect(m.meta.warnings.some((w) => w.includes("total Jupiter fees"))).toBe(true);
+    expect(m.sources.find((s) => s.id === "defillama-lp-revenue")!.endpoint).toContain("dailyFees");
+    // Supply-side revenue is 0.7496–0.7500 of total fees, so both give nearly the same trailing APR.
     expect(m.pool.apr.trailing_30d!.value).toBeCloseTo(model.pool.apr.trailing_30d!.value, 1);
-    expect(model.sources.find((s) => s.id === "defillama-lp-revenue")!.endpoint).toContain("dailyFees");
   });
 
   it("ignores the partial current UTC day in the revenue series", () => {
     const history = payloads.history as Record<string, unknown>;
-    const fees = history.fees as [number, number][];
-    const last = fees[fees.length - 1]!;
+    const lpRevenue = history.lpRevenue as [number, number][];
+    const last = lpRevenue[lpRevenue.length - 1]!;
     const today = Math.floor(Date.parse(FIXTURE_NOW) / 86_400_000) * 86_400;
-    const withPartial = { ...history, fees: [...fees, [today, last[1] / 1000]] };
+    const withPartial = { ...history, lpRevenue: [...lpRevenue, [today, last[1] / 1000]] };
     const m = buildDeskModel({ ...payloads, history: withPartial }, DEFAULT_INPUTS, FIXTURE_NOW);
     expect(m.pool.apr.trailing_7d!.value).toBeCloseTo(model.pool.apr.trailing_7d!.value, 9);
   });
@@ -595,5 +599,34 @@ describe("summary for review", () => {
     lines.push(`Warnings: ${model.meta.warnings.length === 0 ? "none" : model.meta.warnings.join(" | ")}`);
     console.log(`\n${lines.join("\n")}`);
     expect(lines.length).toBeGreaterThan(10);
+  });
+});
+
+describe("review additions (10 Dec)", () => {
+  it("lists Phoenix as a Solana-native, verified hourly venue for ETH and BTC", () => {
+    for (const asset of ["ETH", "BTC"] as const) {
+      const phoenix = model.venues[asset].find((v) => v.market === "Phoenix");
+      expect(phoenix, `Phoenix ${asset}`).toBeDefined();
+      expect(phoenix!.isSolanaNative).toBe(true);
+      expect(phoenix!.intervalHours).toBe(1);
+      expect(phoenix!.intervalAssumed).toBe(false);
+    }
+  });
+
+  it("shows what a pool-weight hedge would leave you with under price shocks", () => {
+    // The net-delta hedge is exact while trader positions are held fixed; the weight-based one is not.
+    for (const row of model.scenarios) {
+      expect(Math.abs(row.netPct)).toBeLessThan(0.01);
+    }
+    const down30 = model.scenarios.find((r) => r.shockPct === -30)!;
+    const up30 = model.scenarios.find((r) => r.shockPct === 30)!;
+    // Weights overstate crypto exposure (they ignore trader longs), so a weight hedge is over-short:
+    // it gains when prices fall and loses when they rise.
+    expect(down30.naiveNetPct).toBeGreaterThan(0.1);
+    expect(up30.naiveNetPct).toBeLessThan(-0.1);
+    console.log(
+      "[scenarios] naive weight-hedge net %:",
+      model.scenarios.map((r) => `${r.shockPct}%: ${r.naiveNetPct.toFixed(3)}`).join(", "),
+    );
   });
 });

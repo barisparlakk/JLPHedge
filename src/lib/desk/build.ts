@@ -741,10 +741,12 @@ export function buildDeskModel(
   );
   const scenarios: DeskModel["scenarios"] = scenarioRows.map((row) => {
     let hedgePnlUsd = 0;
+    let naiveHedgePnlUsd = 0;
     const rehedgeUsd: Record<AssetSymbol, number> = { SOL: 0, ETH: 0, BTC: 0 };
     for (const a of row.assets) {
       if (!isAsset(a.symbol) || !hedgedSet.has(a.symbol)) continue;
       hedgePnlUsd += -(a.markedShortUsd - a.baseShortUsd);
+      naiveHedgePnlUsd += -(a.naiveMarkedShortUsd - a.naiveBaseShortUsd);
       rehedgeUsd[a.symbol] = a.rehedgeUsd;
     }
     const hedgePnlPct = positionUsd > 0 ? (hedgePnlUsd / positionUsd) * 100 : 0;
@@ -753,6 +755,8 @@ export function buildDeskModel(
       navChangePct: row.navChangePct,
       hedgePnlPct,
       netPct: row.navChangePct + hedgePnlPct,
+      naiveNetPct:
+        row.navChangePct + (positionUsd > 0 ? (naiveHedgePnlUsd / positionUsd) * 100 : 0),
       rehedgeUsd,
     };
   });

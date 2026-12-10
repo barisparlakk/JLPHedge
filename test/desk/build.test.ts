@@ -698,3 +698,161 @@ describe("review additions (10 Dec)", () => {
     );
   });
 });
+
+describe("exit liquidity (Getting out)", () => {
+  it("computes pool shares, totals, 7-day candles (oldest first) and level from real fixtures", () => {
+    const exit = model.exit!;
+    expect(exit).not.toBeNull();
+    expect(exit.pools).toHaveLength(5);
+
+    // Top 5 pools sorted by reserveUsd descending
+    for (let i = 1; i < exit.pools.length; i += 1) {
+      expect(exit.pools[i - 1]!.reserveUsd.value).toBeGreaterThanOrEqual(
+        exit.pools[i]!.reserveUsd.value,
+      );
+    }
+
+    const pos = model.position.positionUsd.value;
+    const top = exit.pools[0]!;
+    expect(top.address).toBe("6a3m2EgFFKfsFuQtP4LJJXPcAe3TQYXNyHUjjZpUxYgd");
+    expect(top.name).toBe("JLP / SOL");
+    expect(top.dex).toBe("orca");
+    expect(top.reserveUsd.value).toBeCloseTo(1_033_733.0261, 4);
+    expect(top.volume24hUsd.value).toBeCloseTo(3_463_468.17336453, 4);
+    expect(top.reserveUsd.computedByUs).toBe(false);
+    expect(top.volume24hUsd.computedByUs).toBe(false);
+
+    // Hand-computed share of each pool and total liquidity/volume
+    const expectedTotalReserve = exit.pools.reduce((s, p) => s + p.reserveUsd.value, 0);
+    const expectedTotalVol = exit.pools.reduce((s, p) => s + p.volume24hUsd.value, 0);
+    expect(exit.totalReserveUsd.value).toBeCloseTo(expectedTotalReserve, 6);
+    expect(exit.totalReserveUsd.value).toBeCloseTo(2_270_396.2574, 3);
+    expect(exit.positionShareOfTopPoolPct.value).toBeCloseTo((pos / top.reserveUsd.value) * 100, 9);
+    expect(exit.positionShareOfTopPoolPct.formulaId).toBe("exit_share");
+    expect(exit.positionShareOfDayVolumePct).not.toBeNull();
+    expect(exit.positionShareOfDayVolumePct!.value).toBeCloseTo((pos / expectedTotalVol) * 100, 9);
+    for (const p of exit.pools) {
+      expect(p.sharePct.value).toBeCloseTo((pos / p.reserveUsd.value) * 100, 9);
+      expect(p.sharePct.formulaId).toBe("exit_share");
+    }
+
+    // 10,000 JLP ≈ $33,217 -> ~3.21% of the $1.034M top pool -> "noticeable"
+    expect(exit.positionShareOfTopPoolPct.value).toBeGreaterThan(3);
+    expect(exit.positionShareOfTopPoolPct.value).toBeLessThan(3.5);
+    expect(exit.level).toBe("noticeable");
+
+    // Candles: 168 hourly closes sorted oldest first with ISO timestamps
+    expect(exit.candles).toHaveLength(168);
+    expect(exit.candles[0]!.t).toBe("2026-12-03T09:00:00.000Z");
+    expect(exit.candles[167]!.t).toBe("2026-12-10T08:00:00.000Z");
+    for (let i = 1; i < exit.candles.length; i += 1) {
+      expect(Date.parse(exit.candles[i]!.t)).toBeGreaterThan(Date.parse(exit.candles[i - 1]!.t));
+    }
+    expect(exit.candlePool).toEqual({
+      name: top.name,
+      dex: top.dex,
+      address: top.address,
+    });
+    expect(exit.high7d.value).toBeCloseTo(3.575642257774797, 9);
+    expect(exit.low7d.value).toBeCloseTo(3.0468529346880207, 9);
+    expect(exit.change7dPct.value).toBeCloseTo(
+      ((exit.candles[167]!.close - exit.candles[0]!.close) / exit.candles[0]!.close) * 100,
+      9,
+    );
+    expect(exit.high7d.formulaId).toBe("exit_range");
+    expect(exit.low7d.formulaId).toBe("exit_range");
+    expect(exit.change7dPct.formulaId).toBe("exit_range");
+  });
+
+  it("classifies level thresholds accurately at 0.99%, 1%, 10%, and 10.01%", () => {
+    const nav = model.pool.navUsd.value;
+    const syntheticJlp = {
+      ...(payloads.jlp as Record<string, unknown>),
+      pools: [
+        {
+          address: "pool-small",
+          name: "JLP / USDC",
+          dex: "meteora",
+          reserve_usd: 200_000,
+          volume_24h: 50_000,
+        },
+        {
+          address: "pool-top",
+          name: "JLP / SOL",
+          dex: "orca",
+          reserve_usd: 1_000_000,
+          volume_24h: 500_000,
+        },
+      ],
+      ohlcv: [
+        [1796889600, 3.3, 3.4, 3.2, 3.35, 1000],
+        [1796886000, 3.2, 3.3, 3.1, 3.25, 2000],
+      ],
+    };
+
+    const atPct = (pct: number) =>
+      buildDeskModel(
+        { ...payloads, jlp: syntheticJlp },
+        withInputs({ jlpAmount: ((pct / 100) * 1_000_000) / nav }),
+        FIXTURE_NOW,
+      ).exit!;
+
+    const p099 = atPct(0.99);
+    expect(p099.positionShareOfTopPoolPct.value).toBeCloseTo(0.99, 6);
+    expect(p099.level).toBe("small");
+    // Unsorted pools in payload are sorted deepest-first
+    expect(p099.pools[0]!.address).toBe("pool-top");
+    expect(p099.pools[1]!.address).toBe("pool-small");
+    // Candles reversed to oldest-first
+    expect(p099.candles.map((c) => c.close)).toEqual([3.25, 3.35]);
+    expect(p099.change7dPct.value).toBeCloseTo(((3.35 - 3.25) / 3.25) * 100, 9);
+
+    const p100 = atPct(1.0);
+    expect(p100.positionShareOfTopPoolPct.value).toBeCloseTo(1.0, 6);
+    expect(p100.level).toBe("noticeable");
+
+    const p1000 = atPct(10.0);
+    expect(p1000.positionShareOfTopPoolPct.value).toBeCloseTo(10.0, 6);
+    expect(p1000.level).toBe("noticeable");
+
+    const p1001 = atPct(10.01);
+    expect(p1001.positionShareOfTopPoolPct.value).toBeCloseTo(10.01, 6);
+    expect(p1001.level).toBe("too_big");
+  });
+
+  it("handles null payload, empty pools, and zero 24h volume cleanly", () => {
+    const missing = buildDeskModel({ ...payloads, jlp: null }, DEFAULT_INPUTS, FIXTURE_NOW);
+    expect(missing.exit).toBeNull();
+
+    const emptyPools = buildDeskModel(
+      { ...payloads, jlp: { ...(payloads.jlp as Record<string, unknown>), pools: [] } },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    expect(emptyPools.exit).toBeNull();
+
+    const zeroVol = buildDeskModel(
+      {
+        ...payloads,
+        jlp: {
+          ...(payloads.jlp as Record<string, unknown>),
+          pools: [
+            {
+              address: "pool-zero-vol",
+              name: "JLP / SOL",
+              dex: "orca",
+              reserve_usd: 500_000,
+              volume_24h: 0,
+            },
+          ],
+          ohlcv: [],
+        },
+      },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    expect(zeroVol.exit).not.toBeNull();
+    expect(zeroVol.exit!.positionShareOfDayVolumePct).toBeNull();
+    expect(zeroVol.exit!.candles).toEqual([]);
+  });
+});

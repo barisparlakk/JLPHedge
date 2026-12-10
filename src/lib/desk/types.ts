@@ -149,6 +149,32 @@ export interface BandRow {
   finalEquityUsd: number;
 }
 
+export interface ExitPoolRow {
+  address: string;
+  name: string;
+  dex: string;
+  reserveUsd: Figure;
+  volume24hUsd: Figure;
+  /** position / reserve (%) */
+  sharePct: Figure;
+}
+
+export interface DeskExit {
+  pools: ExitPoolRow[];
+  totalReserveUsd: Figure;
+  positionShareOfTopPoolPct: Figure;
+  /** position / Σ volume24h of listed pools (%), null if total volume is 0 */
+  positionShareOfDayVolumePct: Figure | null;
+  /** oldest first, ISO timestamps */
+  candles: Array<{ t: string; close: number }>;
+  candlePool: { name: string; dex: string; address: string };
+  high7d: Figure;
+  low7d: Figure;
+  change7dPct: Figure;
+  /** position vs deepest pool reserve: <1%, 1-10%, >10% */
+  level: "small" | "noticeable" | "too_big";
+}
+
 export interface DeskModel {
   meta: {
     mode: "live" | "fixture";
@@ -264,6 +290,7 @@ export interface DeskModel {
     naiveNetPct: number;
     rehedgeUsd: Record<AssetSymbol, number>;
   }>;
+  exit: DeskExit | null;
   /** reserved, filled by another task */
   holders?: undefined;
   formulas: Record<string, { title: string; expression: string; explanation: string }>;

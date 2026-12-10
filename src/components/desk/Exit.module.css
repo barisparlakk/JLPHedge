@@ -1,0 +1,364 @@
+.badgeSmall,
+.badgeNoticeable,
+.badgeBig,
+.badgeNeutral {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.625rem;
+  border-radius: 999px;
+  font-size: var(--step--2);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.badgeSmall {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+}
+
+.badgeNoticeable {
+  background: var(--exposure-soft);
+  border: 1px solid var(--exposure-border);
+  color: var(--exposure-ink);
+}
+
+.badgeBig {
+  background: var(--bad-soft);
+  border: 1px solid var(--bad-border);
+  color: var(--bad);
+}
+
+.badgeNeutral {
+  background: var(--field);
+  border: 1px solid var(--rule);
+  color: var(--ink-3);
+}
+
+.summaryStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+  margin-bottom: 0.875rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  padding: 0.7rem 0.825rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--field);
+  min-width: 0;
+}
+
+.tileLabel {
+  font-size: var(--step--2);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.tileVal {
+  font-size: 1.2rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tileSub {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.chartWell {
+  padding: 0.75rem 0.625rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.chartWrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  touch-action: pan-y;
+}
+
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.tick {
+  fill: var(--ink-3);
+  font-size: 11px;
+}
+
+.navLine {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.priceLine {
+  fill: none;
+  stroke: var(--hedge);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.extDot {
+  fill: var(--hedge);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+
+.extLabel {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.endDot {
+  fill: var(--hedge);
+  stroke: var(--paper);
+  stroke-width: 1.75;
+}
+
+.leader {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.navLbl {
+  fill: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.navVal {
+  fill: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.dexLbl {
+  fill: var(--hedge);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.dexVal {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cross {
+  stroke: var(--edge);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.tip {
+  position: absolute;
+  top: 0.5rem;
+  min-width: 9.5rem;
+  padding: 0.45rem 0.625rem;
+  background: var(--paper-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 24px -8px rgb(0 0 0 / 0.6);
+  font-size: var(--step--2);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tipDate {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 0.2rem;
+}
+
+.tipRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.625rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tipRow strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.chartCaption {
+  color: var(--ink-3);
+  font-size: var(--step--2);
+  line-height: 1.5;
+  margin-top: 0.45rem;
+  margin-bottom: 0.875rem;
+}
+
+.poolName {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dexMobile,
+.mobilePrefix,
+.mobileSuffix {
+  display: none;
+}
+
+.poolTable .headDex,
+.poolTable .cellDex {
+  text-align: left;
+  color: var(--ink-2);
+}
+
+.cellShare {
+  font-weight: 700;
+}
+
+@media (max-width: 699px) {
+  .summaryStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .summaryStrip .tile:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.15rem 0.5rem;
+  }
+
+  .tile {
+    padding: 0.45rem 0.55rem;
+    gap: 0.1rem;
+  }
+
+  .tileVal {
+    font-size: 1.0625rem;
+  }
+
+  .chartWell {
+    padding: 0.4rem 0.4rem 0.3rem;
+  }
+
+  .chartCaption {
+    margin-top: 0.35rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .poolTable.poolTable,
+  .poolTable.poolTable tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .poolTable.poolTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .poolTable.poolTable tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pool share"
+      "liq vol";
+    align-items: baseline;
+    gap: 0.125rem 0.5rem;
+    padding: 0.4rem 0.625rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .poolTable.poolTable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .poolTable.poolTable tbody td,
+  .poolTable.poolTable tbody td:first-child,
+  .poolTable.poolTable tbody td:last-child {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    text-align: left;
+    font-size: var(--step--2);
+  }
+
+  .poolTable.poolTable tbody td.cellPool {
+    grid-area: pool;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--step--1);
+  }
+
+  .dexMobile {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.0625rem 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--ink-3);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  .poolTable.poolTable tbody td.cellDex {
+    display: none;
+  }
+
+  .poolTable.poolTable tbody td.cellShare {
+    grid-area: share;
+    text-align: right;
+    justify-self: end;
+    font-size: var(--step--1);
+  }
+
+  .poolTable.poolTable tbody td.cellLiquidity {
+    grid-area: liq;
+    color: var(--ink-2);
+  }
+
+  .poolTable.poolTable tbody td.cellVolume {
+    grid-area: vol;
+    text-align: right;
+    justify-self: end;
+    color: var(--ink-3);
+  }
+
+  .mobilePrefix,
+  .mobileSuffix {
+    display: inline;
+    color: var(--ink-3);
+    font-weight: 500;
+    font-size: 0.72rem;
+  }
+}

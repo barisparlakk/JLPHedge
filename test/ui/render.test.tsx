@@ -14,6 +14,7 @@ import { SolanaProviders } from "../../src/lib/solana-client";
 import { Balance, balanceSentence } from "../../src/components/desk/Balance";
 import { Bands } from "../../src/components/desk/Bands";
 import { ModelContext } from "../../src/components/desk/context";
+import { Exit, exitSentence } from "../../src/components/desk/Exit";
 import { Header } from "../../src/components/desk/Header";
 import { Orders, orderParts } from "../../src/components/desk/Orders";
 import { History } from "../../src/components/desk/History";
@@ -57,6 +58,7 @@ function renderAll(model: DeskModel, inputs: DeskInputs): string {
         <History model={model} inputs={inputs} onChange={noop} onRetry={noop} />
         <Bands model={model} inputs={inputs} onChange={noop} onRetry={noop} />
         <Shocks model={model} />
+        <Exit model={model} onRetry={noop} />
         <Methods model={model} />
       </ModelContext.Provider>
     </SolanaProviders>
@@ -83,6 +85,7 @@ describe("desk sections render from the fixture model", () => {
       "Where JLP&#x27;s return came from",
       "Rebalance bands",
       "If prices move",
+      "Getting out",
       "How these numbers are made",
     ]) {
       expect(html, heading).toContain(heading);
@@ -148,6 +151,20 @@ describe("desk sections render from the fixture model", () => {
     expect(html).toContain(model.decomposition.betaSum.agrees ? "These agree." : "do not agree");
   });
 
+  it("renders Getting out with 7-day DEX price vs today's NAV and top 5 pools", () => {
+    const model = build();
+    const html = renderAll(model, DEFAULT_INPUTS);
+    expect(html).toContain("Getting out");
+    expect(html).toContain("JLP / SOL");
+    expect(html).toContain("Orca");
+    expect(html).toContain("today&#x27;s onchain NAV");
+    expect(html).toContain("not historical NAV");
+    expect(html).toContain("not estimated here");
+    expect(exitSentence(model)).toContain("deepest JLP pool");
+    expect(exitSentence(build({ jlpAmount: 500 }))).toContain("little disruption");
+    expect(exitSentence(build({ jlpAmount: 50_000 }))).toContain("move the pool");
+  });
+
   it("generates the balance sentence from the model", () => {
     const model = build();
     const text = balanceSentence(model, 1);
@@ -210,6 +227,7 @@ describe("extremes and degraded data", () => {
     const html = renderAll(model, DEFAULT_INPUTS);
     expectClean(html);
     expect(html).toContain("Not loaded");
+    expect(html).toContain("DEX liquidity is not loaded");
   });
 
   it("throws on a missing pool so the page can show its full-page error", () => {

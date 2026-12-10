@@ -6,6 +6,7 @@ import { Balance } from "./Balance";
 import { Bands } from "./Bands";
 import { ModelContext } from "./context";
 import styles from "./Desk.module.css";
+import { Exit } from "./Exit";
 import { Header } from "./Header";
 import { History } from "./History";
 import { Methods } from "./Methods";
@@ -204,6 +205,13 @@ export function Desk() {
                   </div>
                   <div className={styles.analyticsSlot}>
                     <Shocks model={model} />
+                  </div>
+                  <div className={styles.analyticsSlot}>
+                    <Exit
+                      model={model}
+                      failed={data.failed.jlp}
+                      onRetry={() => retry(["jlp"])}
+                    />
                   </div>
                   <div className={styles.analyticsSlot}>
                     <Methods model={model} />

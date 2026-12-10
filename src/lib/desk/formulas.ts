@@ -252,4 +252,17 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
     explanation:
       "Instant move of SOL, ETH and BTC together with trader positions held fixed. The re-hedge column is the trade needed to match the new delta.",
   },
+  exit_share: {
+    title: "Position share of pool liquidity",
+    expression: "share% = positionUSD / poolReserveUSD × 100",
+    explanation:
+      "Compares your JLP position against a DEX pool's reported reserve. These are concentrated-liquidity pools, so reserves alone cannot give a price impact percentage.",
+  },
+  exit_range: {
+    title: "7-day DEX price range",
+    expression:
+      "high = max(close_t); low = min(close_t); change% = (close_last − close_first) / close_first × 100",
+    explanation:
+      "Hourly closing prices from the deepest JLP DEX pool over the last 7 days, shown beside today's onchain NAV. Reserves and past closes do not estimate exit slippage.",
+  },
 };

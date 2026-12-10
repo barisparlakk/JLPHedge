@@ -47,6 +47,7 @@ import {
   type AprSource,
   type AssetSymbol,
   type BandRow,
+  type DeskExit,
   type DeskInputs,
   type DeskModel,
   type DeskPayloads,
@@ -834,6 +835,9 @@ export function buildDeskModel(
     };
   });
 
+  // ---- exit liquidity (DEX pools + 7d hourly OHLCV)
+  const exit = buildExit(jlp, positionUsd);
+
   return {
     meta: {
       mode,
@@ -870,6 +874,7 @@ export function buildDeskModel(
       curves,
     },
     scenarios,
+    exit,
     formulas: { ...FORMULAS },
     sources,
   };
@@ -878,6 +883,67 @@ export function buildDeskModel(
 // ---------------------------------------------------------------------------------------------
 // sections
 // ---------------------------------------------------------------------------------------------
+
+function buildExit(jlp: ParsedJlp | null, positionUsd: number): DeskExit | null {
+  if (!jlp || jlp.pools.length === 0) return null;
+  const jlpIds = ["cg-onchain-jlp"];
+  const shareIds = ["cg-onchain-jlp", ...POOL_IDS];
+
+  const pools: DeskExit["pools"] = jlp.pools.map((p) => {
+    const share = p.reserveUsd > 0 ? (positionUsd / p.reserveUsd) * 100 : 0;
+    return {
+      address: p.address,
+      name: p.name,
+      dex: p.dex,
+      reserveUsd: fig(p.reserveUsd, "usd", jlpIds, false),
+      volume24hUsd: fig(p.volume24hUsd, "usd", jlpIds, false),
+      sharePct: fig(share, "pct", shareIds, true, "exit_share"),
+    };
+  });
+
+  const topPool = jlp.pools[0]!;
+  const totalReserve = jlp.pools.reduce((s, p) => s + p.reserveUsd, 0);
+  const totalVolume24h = jlp.pools.reduce((s, p) => s + p.volume24hUsd, 0);
+  const topShare = topPool.reserveUsd > 0 ? (positionUsd / topPool.reserveUsd) * 100 : 0;
+  const level: DeskExit["level"] =
+    topShare < 1 ? "small" : topShare <= 10 ? "noticeable" : "too_big";
+
+  const candles = jlp.candles.map((c) => ({ t: c.t, close: c.close }));
+  let high = jlp.dexPriceUsd;
+  let low = jlp.dexPriceUsd;
+  let change = 0;
+  if (candles.length > 0) {
+    high = -Infinity;
+    low = Infinity;
+    for (const c of candles) {
+      if (c.close > high) high = c.close;
+      if (c.close < low) low = c.close;
+    }
+    const first = candles[0]!.close;
+    const last = candles[candles.length - 1]!.close;
+    change = first > 0 ? ((last - first) / first) * 100 : 0;
+  }
+
+  return {
+    pools,
+    totalReserveUsd: fig(totalReserve, "usd", jlpIds, true),
+    positionShareOfTopPoolPct: fig(topShare, "pct", shareIds, true, "exit_share"),
+    positionShareOfDayVolumePct:
+      totalVolume24h > 0
+        ? fig((positionUsd / totalVolume24h) * 100, "pct", shareIds, true, "exit_share")
+        : null,
+    candles,
+    candlePool: {
+      name: topPool.name,
+      dex: topPool.dex,
+      address: topPool.address,
+    },
+    high7d: fig(high, "usd", jlpIds, true, "exit_range"),
+    low7d: fig(low, "usd", jlpIds, true, "exit_range"),
+    change7dPct: fig(change, "pct", jlpIds, true, "exit_range"),
+    level,
+  };
+}
 
 function buildDecomposition(
   decomposition: DecompositionResult | null,
@@ -1017,10 +1083,10 @@ function buildSources(
     ),
     cg(
       "cg-onchain-jlp",
-      "CoinGecko onchain JLP price",
-      "/onchain/simple/networks/solana/token_price/{JLP mint}",
+      "CoinGecko onchain JLP price, DEX pools and hourly OHLCV",
+      "/onchain/networks/solana/tokens/{JLP mint}/pools & OHLCV",
       jlp?.sources,
-      "/onchain/simple/networks/solana/token_price",
+      "/onchain/",
     ),
     {
       id: "jupiter-jlp-info",

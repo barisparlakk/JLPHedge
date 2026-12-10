@@ -12,6 +12,7 @@ const NAV_LINKS = [
   { href: "#venues", label: "Venues" },
   { href: "#history", label: "Return history" },
   { href: "#bands", label: "Rebalance" },
+  { href: "#exit", label: "Exit" },
   { href: "#methods", label: "Verification" },
 ];
 

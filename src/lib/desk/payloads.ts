@@ -300,8 +300,23 @@ export function parseHistory(value: unknown): ParsedHistory | null {
 // jlp (CoinGecko onchain)
 // ---------------------------------------------------------------------------------------------
 
+export interface ParsedJlpPool {
+  address: string;
+  name: string;
+  dex: string;
+  reserveUsd: number;
+  volume24hUsd: number;
+}
+
+export interface ParsedJlpCandle {
+  t: string;
+  close: number;
+}
+
 export interface ParsedJlp {
   dexPriceUsd: number;
+  pools: ParsedJlpPool[];
+  candles: ParsedJlpCandle[];
   sources: SourceMeta[];
 }
 
@@ -311,5 +326,47 @@ export function parseJlp(value: unknown, jlpMint: string): ParsedJlp | null {
   const prices = onchain ? asRec(onchain.token_prices) : null;
   const price = prices ? asNum(prices[jlpMint]) : null;
   if (!root || price === null || price <= 0) return null;
-  return { dexPriceUsd: price, sources: parseSources(root.sources) };
+
+  const pools: ParsedJlpPool[] = [];
+  for (const item of asArr(root.pools) ?? []) {
+    const rec = asRec(item);
+    if (!rec) continue;
+    const address = asStr(rec.address);
+    const name = asStr(rec.name);
+    const reserveUsd = asNum(rec.reserve_usd);
+    if (!address || !name || reserveUsd === null || reserveUsd < 0) continue;
+    const volume24hUsd = Math.max(0, asNum(rec.volume_24h) ?? 0);
+    pools.push({
+      address,
+      name,
+      dex: asStr(rec.dex) ?? "",
+      reserveUsd,
+      volume24hUsd,
+    });
+  }
+  pools.sort((a, b) => b.reserveUsd - a.reserveUsd);
+  const topPools = pools.slice(0, 5);
+
+  const rawCandles: Array<{ ts: number; close: number }> = [];
+  for (const item of asArr(root.ohlcv) ?? []) {
+    const arr = asArr(item);
+    if (!arr || arr.length < 5) continue;
+    const tsRaw = asNum(arr[0]);
+    const close = asNum(arr[4]);
+    if (tsRaw === null || tsRaw <= 0 || close === null || close <= 0) continue;
+    const tsMs = tsRaw >= 1e12 ? tsRaw : tsRaw * 1000;
+    rawCandles.push({ ts: tsMs, close });
+  }
+  rawCandles.sort((a, b) => a.ts - b.ts);
+  const candles: ParsedJlpCandle[] = rawCandles.map((c) => ({
+    t: new Date(c.ts).toISOString(),
+    close: c.close,
+  }));
+
+  return {
+    dexPriceUsd: price,
+    pools: topPools,
+    candles,
+    sources: parseSources(root.sources),
+  };
 }

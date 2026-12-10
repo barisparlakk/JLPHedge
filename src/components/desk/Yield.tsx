@@ -45,9 +45,9 @@ export function YieldHero({ model }: { model: DeskModel }) {
                   text={percent(apy.replay.onCapitalPct.value, 1)}
                   label="past year replayed yield"
                 />
-              </strong>
+              </strong>{" "}
               <span className={styles.kpiReplayMuted}>
-                , holding JLP: {percentSigned(apy.replay.jlpOnlyPct.value, 1)}
+                holding JLP: {percentSigned(apy.replay.jlpOnlyPct.value, 1)}
               </span>
             </p>
           ) : null}

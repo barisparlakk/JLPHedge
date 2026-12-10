@@ -33,6 +33,7 @@ function makeCustody(overrides: {
   lastUpdate?: bigint;
   cumulativeInterestRate?: bigint;
   jumpRateState?: Custody["jumpRateState"];
+  stakedAmount?: bigint;
 }): Custody {
   return {
     pool: "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
@@ -115,8 +116,9 @@ function makeCustody(overrides: {
     borrowLimitInTokenAmount: 0n,
     minInterestFeeBps: 0n,
     minInterestFeeGracePeriodSeconds: 0n,
-    __bytesRead: 1060,
-    __bytesTotal: 1060,
+    stakedAmount: overrides.stakedAmount ?? 0n,
+    __bytesRead: 1068,
+    __bytesTotal: 1068,
   };
 }
 

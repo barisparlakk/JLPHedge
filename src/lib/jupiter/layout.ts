@@ -150,6 +150,8 @@ export interface Custody {
   borrowLimitInTokenAmount: bigint;
   minInterestFeeBps: bigint;
   minInterestFeeGracePeriodSeconds: bigint;
+  /** Staked native SOL lamports held outside the SPL vault (mainnet tail u64 at offset 1060; 0n if buffer < 1068 bytes). */
+  stakedAmount: bigint;
   __bytesRead: number;
   __bytesTotal: number;
 }
@@ -395,6 +397,10 @@ export function decodeCustody(data: Uint8Array): Custody {
   const minInterestFeeGracePeriodSeconds = r.u64(
     "custody.minInterestFeeGracePeriodSeconds",
   );
+  // Mainnet Custody accounts carry an extra u64 at byte offset 1060 for natively staked SOL
+  // held outside the WSOL SPL vault. Older/shorter buffers (< 1068 bytes) default to 0n.
+  const stakedAmount =
+    r.byteLength >= r.offset + 8 ? r.u64("custody.stakedAmount") : 0n;
 
   return {
     pool,
@@ -424,6 +430,7 @@ export function decodeCustody(data: Uint8Array): Custody {
     borrowLimitInTokenAmount,
     minInterestFeeBps,
     minInterestFeeGracePeriodSeconds,
+    stakedAmount,
     __bytesRead: r.offset,
     __bytesTotal: r.byteLength,
   };

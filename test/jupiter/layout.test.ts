@@ -147,7 +147,11 @@ function oracleTypeTag(t: OracleType): number {
   }
 }
 
-function encodeCustody(custody: CustodyInput, trailingPadding = 0): Uint8Array {
+function encodeCustody(
+  custody: CustodyInput,
+  trailingPadding = 0,
+  includeStakedAmount = true,
+): Uint8Array {
   const w = new BorshWriter();
   w.bytes(CUSTODY_DISCRIMINATOR)
     .pubkey(custody.pool)
@@ -215,6 +219,10 @@ function encodeCustody(custody: CustodyInput, trailingPadding = 0): Uint8Array {
     .u64(custody.borrowLimitInTokenAmount)
     .u64(custody.minInterestFeeBps)
     .u64(custody.minInterestFeeGracePeriodSeconds);
+
+  if (includeStakedAmount) {
+    w.u64(custody.stakedAmount);
+  }
 
   if (trailingPadding > 0) {
     w.bytes(new Uint8Array(trailingPadding));
@@ -376,6 +384,7 @@ describe("layout decoders", () => {
       borrowLimitInTokenAmount: 500_000_000_000n,
       minInterestFeeBps: 5n,
       minInterestFeeGracePeriodSeconds: 3600n,
+      stakedAmount: 3_541_347_598_389_465n,
     };
 
     const buf = encodeCustody(expected, 32);
@@ -431,10 +440,18 @@ describe("layout decoders", () => {
     expect(decoded.minInterestFeeGracePeriodSeconds).toBe(
       expected.minInterestFeeGracePeriodSeconds,
     );
+    expect(decoded.stakedAmount).toBe(expected.stakedAmount);
 
-    // 1060 fixed bytes for Custody + 32 trailing padding bytes
-    expect(decoded.__bytesRead).toBe(1060);
-    expect(decoded.__bytesTotal).toBe(1092);
+    // 1060 IDL bytes + 8-byte stakedAmount tail = 1068 bytes, plus 32 trailing padding bytes
+    expect(decoded.__bytesRead).toBe(1068);
+    expect(decoded.__bytesTotal).toBe(1100);
+
+    // Shorter 1060-byte account without trailing stakedAmount defaults stakedAmount to 0n
+    const shortBuf = encodeCustody(expected, 0, false);
+    const shortDecoded = decodeCustody(shortBuf);
+    expect(shortDecoded.stakedAmount).toBe(0n);
+    expect(shortDecoded.__bytesRead).toBe(1060);
+    expect(shortDecoded.__bytesTotal).toBe(1060);
   });
 
   it("rejects mismatched discriminators and truncated buffers", () => {

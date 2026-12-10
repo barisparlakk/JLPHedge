@@ -15,6 +15,58 @@ export const KNOWN_CUSTODY_LABELS: Readonly<Record<string, string>> = {
   "5Pv3gM9JrFFH883SWAhvJC9RPYmo8UNxuFtv5bMMALkm": "BTC",
   G18jKKXQwBbrHeiK3C9MRXhkHsLHf7XgCSisykV46EZa: "USDC",
   "4vkNeXiYEUizLdrpdPS1eC2mccyM4NUPRtERrk6ZETkk": "USDT",
+  DdwY1ELc9rRK7xNL3hTXabSFBmVrTPpfsUZSv2Y3LL1U: "JupUSD",
+};
+
+export type HedgeAssetSymbol = "SOL" | "ETH" | "BTC";
+
+export interface AssetMeta {
+  readonly symbol: string;
+  readonly coingeckoId: string;
+  /** False when the CoinGecko coin id has not been verified against CoinGecko's coin list. */
+  readonly coingeckoIdVerified: boolean;
+  /** CoinGecko `/derivatives` `index_id` for hedgeable assets, or null for stablecoins. */
+  readonly derivativesIndexId: HedgeAssetSymbol | null;
+}
+
+// Metadata keyed by SPL token mint address.
+export const ASSET_META: Readonly<Record<string, AssetMeta>> = {
+  So11111111111111111111111111111111111111112: {
+    symbol: "SOL",
+    coingeckoId: "solana",
+    coingeckoIdVerified: true,
+    derivativesIndexId: "SOL",
+  },
+  "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs": {
+    symbol: "ETH",
+    coingeckoId: "ethereum",
+    coingeckoIdVerified: true,
+    derivativesIndexId: "ETH",
+  },
+  "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh": {
+    symbol: "BTC",
+    coingeckoId: "bitcoin",
+    coingeckoIdVerified: true,
+    derivativesIndexId: "BTC",
+  },
+  EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: {
+    symbol: "USDC",
+    coingeckoId: "usd-coin",
+    coingeckoIdVerified: true,
+    derivativesIndexId: null,
+  },
+  Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: {
+    symbol: "USDT",
+    coingeckoId: "tether",
+    coingeckoIdVerified: true,
+    derivativesIndexId: null,
+  },
+  JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD: {
+    symbol: "JupUSD",
+    coingeckoId: "jupusd", // unverified
+    coingeckoIdVerified: false,
+    derivativesIndexId: null,
+  },
 };
 
 // USD values in Jupiter Perps (aumUsd, guaranteedUsd, globalShortSizes, prices) use 6 decimals.

@@ -467,22 +467,40 @@ export function PositionPanel({
         <label className={styles.blockLabel} htmlFor={aprId}>
           Fee APR baseline
         </label>
-        <select
-          id={aprId}
-          className={styles.select}
-          value={inputs.aprSource}
-          onChange={(e) => onChange({ aprSource: e.target.value as AprSource })}
-        >
-          {APR_OPTIONS.map((o) => {
-            const fig = model.pool.apr[o.id];
-            return (
-              <option key={o.id} value={o.id} disabled={!fig}>
-                {o.label}
-                {fig ? ` (${percent(fig.value, 1)})` : " (Unavailable)"}
-              </option>
-            );
-          })}
-        </select>
+        <div className={styles.selectWrap}>
+          <select
+            id={aprId}
+            className={styles.select}
+            value={inputs.aprSource}
+            onChange={(e) => onChange({ aprSource: e.target.value as AprSource })}
+          >
+            {APR_OPTIONS.map((o) => {
+              const fig = model.pool.apr[o.id];
+              return (
+                <option key={o.id} value={o.id} disabled={!fig}>
+                  {o.label}
+                  {fig ? ` (${percent(fig.value, 1)})` : " (Unavailable)"}
+                </option>
+              );
+            })}
+          </select>
+          <svg
+            className={styles.selectChevron}
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M3.5 5.25L7 8.75L10.5 5.25"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
       </div>
 
       {/* Execution Costs Disclosure */}

@@ -285,3 +285,76 @@
   color: var(--exposure-ink);
   font-weight: 600;
 }
+
+.betaSym {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.headShort,
+.winShort {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .windowTabs {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+
+  .windowTabs label > span {
+    padding: 0 0.25rem;
+    font-size: var(--step--2);
+  }
+
+  .headFull,
+  .winFull {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .headShort,
+  .winShort {
+    display: inline;
+  }
+
+  .tiles {
+    gap: 0.5rem;
+    margin-bottom: 0.625rem;
+  }
+
+  .tile {
+    gap: 0.35rem;
+    padding: 0.55rem 0.625rem;
+  }
+
+  .chartWell {
+    padding: 0.625rem 0.5rem 0.5rem;
+  }
+
+  .beta {
+    margin-top: 0.875rem;
+  }
+
+  .betaTable {
+    font-size: 0.78rem;
+  }
+
+  .betaTable th,
+  .betaTable td {
+    padding: 0.4rem 0.45rem;
+  }
+
+  .betaTable th:first-child,
+  .betaTable td:first-child {
+    padding-left: 0.625rem;
+  }
+
+  .betaTable th:last-child,
+  .betaTable td:last-child {
+    padding-right: 0.625rem;
+  }
+}

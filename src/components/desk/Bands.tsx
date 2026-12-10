@@ -44,16 +44,22 @@ function CurveCard({
   const first = pts[0]?.equity ?? 0;
   const last = pts[pts.length - 1]?.equity ?? 0;
 
-  return (
-    <div
-      className={styles.curveCard}
-      data-selected={selected}
-      data-selectable={selectable}
-      onClick={selectable ? onPick : undefined}
-    >
+  const body = (
+    <>
       <div className={styles.curveTop}>
-        <span className={styles.curveTitle}>{bandName(curve.bandPct)}</span>
-        {selected ? <span className={styles.activeTag}>Active</span> : null}
+        <span className={styles.curveTitleWrap}>
+          {selectable ? <span className={styles.cardRadio} aria-hidden="true" /> : null}
+          <span className={styles.curveTitle}>{bandName(curve.bandPct)}</span>
+          {selected ? <span className={styles.activeTag}>Active</span> : null}
+        </span>
+        <span className={styles.curveHeadRight}>
+          <span className={styles.curveEnd}>{money(last)}</span>
+          {row ? (
+            <span className={row.annualizedReturnPct >= 0 ? styles.curveRetPos : styles.curveRetNeg}>
+              {percentSigned(row.annualizedReturnPct, 1)}/yr
+            </span>
+          ) : null}
+        </span>
       </div>
       <div ref={ref} className={styles.curveWell}>
         <svg
@@ -82,6 +88,51 @@ function CurveCard({
           </span>
         ) : null}
       </div>
+      {row ? (
+        <dl className={styles.mobileMetrics}>
+          <div>
+            <dt>Rebal</dt>
+            <dd>{plain(row.rebalances, 0)}</dd>
+          </div>
+          <div>
+            <dt>Cost</dt>
+            <dd>{money(row.costUsd)}</dd>
+          </div>
+          <div>
+            <dt>Ex-fund</dt>
+            <dd>{percentSigned(row.annualizedReturnExFundingPct, 1)}</dd>
+          </div>
+          <div>
+            <dt>Track</dt>
+            <dd>{percent(row.trackingErrorDailyPct, 2)}</dd>
+          </div>
+          <div>
+            <dt>Max DD</dt>
+            <dd className={shared.neg}>{percent(row.maxDrawdownPct, 1)}</dd>
+          </div>
+        </dl>
+      ) : null}
+    </>
+  );
+
+  if (selectable) {
+    return (
+      <button
+        type="button"
+        className={styles.curveCard}
+        data-selected={selected}
+        data-selectable="true"
+        aria-pressed={selected}
+        onClick={onPick}
+      >
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <div className={styles.curveCard} data-selected={false} data-selectable="false">
+      {body}
     </div>
   );
 }
@@ -167,7 +218,11 @@ export function Bands({
             })}
           </div>
 
-          <div className={shared.tableWrap} role="radiogroup" aria-label="Rebalance band">
+          <div
+            className={`${shared.tableWrap} ${styles.tableDesktop}`}
+            role="radiogroup"
+            aria-label="Rebalance band"
+          >
             <table className={`${shared.table} ${shared.stack}`}>
               <caption className={shared.srOnly}>Backtest of each rebalance band</caption>
               <thead>

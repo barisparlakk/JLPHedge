@@ -106,9 +106,36 @@
   margin-bottom: 1rem;
 }
 
+@media (max-width: 900px), (pointer: coarse) {
+  .devnetSummary {
+    min-height: var(--tap);
+  }
+
+  .detailBox a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+}
+
 @media (max-width: 699px) {
   .summaryStrip {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .summaryAccent {
+    grid-column: 1 / -1;
+  }
+
+  .summaryTile {
+    padding: 0.55rem 0.75rem;
+  }
+
+  .ledgerRow {
+    padding: 0.5rem 0.75rem;
   }
 }
 

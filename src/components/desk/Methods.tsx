@@ -34,7 +34,7 @@ export function Methods({ model }: { model: DeskModel }) {
 
       <h3 className={shared.h3}>Cross-checks</h3>
       <div className={shared.tableWrap}>
-        <table className={`${shared.table} ${shared.stack}`}>
+        <table className={`${shared.table} ${styles.checksTable}`}>
           <caption className={shared.srOnly}>
             Checks of our numbers against independent ones
           </caption>
@@ -48,18 +48,18 @@ export function Methods({ model }: { model: DeskModel }) {
           </thead>
           <tbody>
             <tr>
-              <td data-primary="true">Pool value, recomputed vs stored onchain</td>
-              <td data-label="Ours" className={shared.num}>
+              <td className={styles.checkName}>Pool value, recomputed vs stored onchain</td>
+              <td data-label="Ours" className={`${shared.num} ${styles.checkOurs}`}>
                 <Num
                   figure={p.recomputedAumUsd}
                   text={money(p.recomputedAumUsd.value)}
                   label="recomputed pool value"
                 />
               </td>
-              <td data-label="Independent" className={shared.num}>
+              <td data-label="Indep." className={`${shared.num} ${styles.checkIndep}`}>
                 {money(p.aumUsd.value)}
               </td>
-              <td data-label="Difference" className={shared.num}>
+              <td className={`${shared.num} ${styles.checkDiff}`}>
                 <span className={diffClass(p.aumCheckPct.value)}>
                   <Num
                     figure={p.aumCheckPct}
@@ -71,14 +71,14 @@ export function Methods({ model }: { model: DeskModel }) {
             </tr>
             {p.jupiterAumUsd && p.aumVsJupiterPct ? (
               <tr>
-                <td data-primary="true">Pool value, recomputed vs Jupiter's API</td>
-                <td data-label="Ours" className={shared.num}>
+                <td className={styles.checkName}>Pool value, recomputed vs Jupiter's API</td>
+                <td data-label="Ours" className={`${shared.num} ${styles.checkOurs}`}>
                   {money(p.recomputedAumUsd.value)}
                 </td>
-                <td data-label="Independent" className={shared.num}>
+                <td data-label="Indep." className={`${shared.num} ${styles.checkIndep}`}>
                   {money(p.jupiterAumUsd.value)}
                 </td>
-                <td data-label="Difference" className={shared.num}>
+                <td className={`${shared.num} ${styles.checkDiff}`}>
                   <span className={diffClass(p.aumVsJupiterPct.value)}>
                     <Num
                       figure={p.aumVsJupiterPct}
@@ -91,28 +91,28 @@ export function Methods({ model }: { model: DeskModel }) {
             ) : null}
             {p.jupiterNavUsd && navDiffPct !== null ? (
               <tr>
-                <td data-primary="true">JLP price, our NAV vs Jupiter's</td>
-                <td data-label="Ours" className={shared.num}>
+                <td className={styles.checkName}>JLP price, our NAV vs Jupiter's</td>
+                <td data-label="Ours" className={`${shared.num} ${styles.checkOurs}`}>
                   <Num figure={p.navUsd} text={money(p.navUsd.value, 4)} label="NAV" />
                 </td>
-                <td data-label="Independent" className={shared.num}>
+                <td data-label="Indep." className={`${shared.num} ${styles.checkIndep}`}>
                   {money(p.jupiterNavUsd.value, 4)}
                 </td>
-                <td data-label="Difference" className={shared.num}>
+                <td className={`${shared.num} ${styles.checkDiff}`}>
                   <span className={diffClass(navDiffPct)}>{percentSigned(navDiffPct, 3)}</span>
                 </td>
               </tr>
             ) : null}
             {p.dexPriceUsd && p.dexPremiumPct ? (
               <tr>
-                <td data-primary="true">JLP price, NAV vs DEX trade price</td>
-                <td data-label="Ours" className={shared.num}>
+                <td className={styles.checkName}>JLP price, NAV vs DEX trade price</td>
+                <td data-label="Ours" className={`${shared.num} ${styles.checkOurs}`}>
                   {money(p.navUsd.value, 4)}
                 </td>
-                <td data-label="Independent" className={shared.num}>
+                <td data-label="Indep." className={`${shared.num} ${styles.checkIndep}`}>
                   {money(p.dexPriceUsd.value, 4)}
                 </td>
-                <td data-label="Difference" className={shared.num}>
+                <td className={`${shared.num} ${styles.checkDiff}`}>
                   <span className={diffClass(p.dexPremiumPct.value)}>
                     <Num
                       figure={p.dexPremiumPct}

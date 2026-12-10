@@ -52,8 +52,8 @@ export function Orders({
                     <span className={styles.size}>{size}</span>
                     <span className={styles.symbol}>{l.symbol}</span>
                     {venue ? <span className={styles.venue}>on {venue}</span> : null}
-                    <How figure={l.tokens} label={`${l.symbol} short size`} />
                   </p>
+                  <How figure={l.tokens} label={`${l.symbol} short size`} />
                 </div>
                 <p className={styles.metaRow}>
                   <span className={styles.notional}>

@@ -36,3 +36,9 @@
 .panel {
   padding-top: 0.875rem;
 }
+
+@media (max-width: 900px), (pointer: coarse) {
+  .tab {
+    min-height: var(--tap);
+  }
+}

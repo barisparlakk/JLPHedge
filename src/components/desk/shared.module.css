@@ -16,8 +16,16 @@
 
 @media (max-width: 699px) {
   .card {
-    padding: 1rem;
+    padding: 0.875rem;
     border-radius: 12px;
+  }
+
+  .lede {
+    margin-bottom: 0.75rem;
+  }
+
+  .note {
+    margin-top: 0.5rem;
   }
 }
 
@@ -71,6 +79,14 @@
 
 .attribution a {
   color: var(--ink-2);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .attribution a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
 }
 
 .error {
@@ -259,7 +275,7 @@
   cursor: pointer;
 }
 
-.segment span {
+.segment > span {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -274,7 +290,7 @@
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.segment:hover span {
+.segment:hover > span {
   color: var(--ink);
 }
 
@@ -291,6 +307,13 @@
 
 .segment input:disabled + span {
   opacity: 0.45;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .segment > span {
+    min-height: var(--tap);
+    min-width: var(--tap);
+  }
 }
 
 /* Dense DeFi trading tables ------------------------------------------- */

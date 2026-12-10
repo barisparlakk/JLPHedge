@@ -3,10 +3,10 @@
 import { useEffect, useId, useState } from "react";
 import type { AssetSymbol, DeskModel } from "../../lib/desk";
 import styles from "./Balance.module.css";
-import { money, moneyCompact, percent, percentSigned, plain } from "./fmt";
+import { money, percent, percentSigned, plain } from "./fmt";
 import { orderParts } from "./Orders";
 import shared from "./shared.module.css";
-import { useWidth } from "./useWidth";
+import { niceTicks, useWidth } from "./useWidth";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
 
@@ -80,6 +80,16 @@ export function balanceSentence(model: DeskModel, hedgeRatio: number): string {
 /** Conservative text width estimate so in-bar labels never clip. */
 const est = (text: string, px: number) => text.length * px * 0.62;
 
+/** Format all axis ticks in one consistent unit (e.g. $0, $5K, $10K, $15K, $20K). */
+function formatAxisTick(value: number, step: number, maxTick: number): string {
+  if (value === 0) return "$0";
+  const scale = maxTick >= 1e9 ? 1e9 : maxTick >= 1e6 ? 1e6 : maxTick >= 1e3 ? 1e3 : 1;
+  const suffix = scale === 1e9 ? "B" : scale === 1e6 ? "M" : scale === 1e3 ? "K" : "";
+  const scaled = value / scale;
+  const decimals = step < scale && !Number.isInteger(scaled) ? 1 : 0;
+  return `$${plain(scaled, decimals)}${suffix}`;
+}
+
 export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: number }) {
   const uid = useId().replace(/:/g, "");
   const [wrapRef, width] = useWidth<HTMLDivElement>();
@@ -135,16 +145,26 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
   const gapText = under ? `Unhedged ${money(gap)}` : `Over-hedged ${money(-gap)}`;
   const gapInside = hasGap && gapW >= est(gapText, 12) + 18;
 
-  const TOP_ROW = 22;
-  const upperTop = TOP_ROW + 8;
+  const rawTicks = niceTicks(0, domain, narrow ? 4 : 5).filter((v) => v >= 0 && v <= domain * 1.001);
+  const tickStep = rawTicks.length >= 2 ? rawTicks[1]! - rawTicks[0]! : domain;
+  const maxTick = rawTicks[rawTicks.length - 1] ?? domain;
+  const ticks: number[] = [];
+  for (const v of rawTicks) {
+    const px = x(v);
+    const prev = ticks.length ? x(ticks[ticks.length - 1]!) : -Infinity;
+    if (ticks.length === 0 || px - prev >= 34) ticks.push(v);
+  }
+
+  const TOP_ROW = 14;
+  const TICK_ROW = 31;
+  const upperTop = TICK_ROW + 9;
   const axisTop = upperTop + BAR + LANE_GAP;
   const axisMid = axisTop + AXIS / 2;
   const lowerTop = axisTop + AXIS + LANE_GAP;
   const lowerBot = lowerTop + BAR;
-  const footBase = lowerBot + 22;
+  const footBase = lowerBot + 24;
   const H = footBase + (narrow ? 20 : 6);
 
-  const ticks = [0.25, 0.5, 0.75, 1];
   const title = "The balance: what your JLP exposes you to, mirrored by the shorts that offset it";
   const desc = `Above the axis is your exposure to SOL, ETH and BTC, ${money(totalExp)} in all. Below it are the shorts, ${money(totalHedge)}. Net delta after the hedge is ${money(net)}.`;
 
@@ -159,9 +179,32 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
     const amount = side === "exp" ? money(s.value) : `${s.row.size} ${s.row.symbol}`;
     const fitsFull =
       avail >= Math.max(est(primary, nameFont), est(amount, bigFont)) + 20 && avail >= 92;
-    const fitsSymbol = !fitsFull && avail >= 38;
+    const fitsSymbol = !fitsFull && avail >= 22;
+    const cx = s.xs + s.w / 2;
 
-    if (!fitsFull && !fitsSymbol) return null;
+    if (!fitsFull && !fitsSymbol) {
+      const outsideY = side === "exp" ? top - 6 : top + BAR + 12;
+      const tickY1 = side === "exp" ? top - 1 : top + BAR + 1;
+      const tickY2 = side === "exp" ? top - 4 : top + BAR + 4;
+      return (
+        <g
+          key={`${side}-${s.row.symbol}-label`}
+          className={styles.outsideLabelGroup}
+          style={{ opacity: drawn ? 1 : 0 }}
+          aria-hidden="true"
+        >
+          <line x1={cx} x2={cx} y1={tickY1} y2={tickY2} className={styles.outsideTick} />
+          <text
+            x={Math.min(W - 14, Math.max(14, cx))}
+            y={outsideY}
+            textAnchor="middle"
+            className={styles.outsideLabel}
+          >
+            {s.row.symbol}
+          </text>
+        </g>
+      );
+    }
 
     return (
       <g
@@ -193,11 +236,11 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
           </>
         ) : (
           <text
-            x={s.xs + s.w / 2}
-            y={top + BAR / 2 + 4}
+            x={cx}
+            y={top + BAR / 2 + 3.5}
             textAnchor="middle"
             className={styles.compactLabel}
-            fontSize={12}
+            fontSize={avail >= 36 ? 12 : 10}
           >
             {s.row.symbol}
           </text>
@@ -287,33 +330,36 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
               </pattern>
             </defs>
 
-            {/* Subtle vertical dollar gridlines */}
-            {ticks.map((frac) => {
-              const gx = x(domain * frac);
+            {/* Subtle vertical dollar gridlines with uniform rounded ticks */}
+            {ticks.map((val, idx) => {
+              const gx = x(val);
+              const isFirst = idx === 0;
+              const nearRight = gx > W - padX - 18;
+              const anchor = isFirst ? "start" : nearRight ? "end" : "middle";
               return (
-                <g key={frac} aria-hidden="true">
-                  <line
-                    x1={gx}
-                    x2={gx}
-                    y1={upperTop - 4}
-                    y2={lowerBot + 6}
-                    className={styles.gridLine}
-                  />
-                  {!narrow || frac === 1 ? (
-                    <text
-                      x={frac === 1 ? gx : gx - 2}
-                      y={14}
-                      textAnchor="end"
-                      className={styles.tickLabel}
-                    >
-                      {moneyCompact(domain * frac)}
-                    </text>
+                <g key={val} aria-hidden="true">
+                  {val > 0 ? (
+                    <line
+                      x1={gx}
+                      x2={gx}
+                      y1={upperTop - 4}
+                      y2={lowerBot + 6}
+                      className={styles.gridLine}
+                    />
                   ) : null}
+                  <text
+                    x={nearRight ? Math.min(gx, W - padX) : gx}
+                    y={TICK_ROW}
+                    textAnchor={anchor}
+                    className={styles.tickLabel}
+                  >
+                    {formatAxisTick(val, tickStep, maxTick)}
+                  </text>
                 </g>
               );
             })}
 
-            <text x={padX} y={14} className={styles.laneTitle}>
+            <text x={padX} y={TOP_ROW} className={styles.laneTitle}>
               {`Long exposure ${money(totalExp)}`}
             </text>
 
@@ -427,7 +473,7 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
       {/* Visible Pool Custody Breakdown Table (Jupiter Perps composition style) */}
       <div className={styles.breakdownWrap}>
         <div className={shared.tableWrap}>
-          <table className={`${shared.table} ${shared.stack}`}>
+          <table className={`${shared.table} ${styles.breakdownTable}`}>
             <caption className={shared.srOnly}>Exposure and hedge by asset, in US dollars</caption>
             <thead>
               <tr>
@@ -444,7 +490,7 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
                 const unhedged = Math.abs(r.exposure - r.hedge) < 0.5 ? 0 : r.exposure - r.hedge;
                 return (
                   <tr key={r.symbol}>
-                    <td data-primary="true">
+                    <td className={styles.cellAsset}>
                       <span className={styles.assetCell}>
                         <span
                           className={styles.assetSwatch}
@@ -455,18 +501,21 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
                         {r.venue ? <span className={styles.assetVenue}>{r.venue}</span> : null}
                       </span>
                     </td>
-                    <td data-label="Exposure" className={shared.num}>
+                    <td data-label="Exposure" className={`${shared.num} ${styles.cellExp}`}>
                       {money(r.exposure)}
                     </td>
-                    <td data-label="Pool-weight hedge" className={`${shared.num} ${styles.mutedCell}`}>
+                    <td
+                      data-label="Pool-wt"
+                      className={`${shared.num} ${styles.mutedCell} ${styles.cellNaive}`}
+                    >
                       {money(r.naive)}
                     </td>
-                    <td data-label="Short hedge" className={shared.num}>
+                    <td data-label="Short" className={`${shared.num} ${styles.cellShort}`}>
                       {money(r.hedge)}
                     </td>
                     <td
-                      data-label="Funding APR"
-                      className={`${shared.num} ${
+                      data-label="Funding"
+                      className={`${shared.num} ${styles.cellFunding} ${
                         r.fundingAprPct === null
                           ? styles.mutedCell
                           : r.fundingAprPct >= 0
@@ -478,7 +527,9 @@ export function Balance({ model, hedgeRatio }: { model: DeskModel; hedgeRatio: n
                     </td>
                     <td
                       data-label="Unhedged"
-                      className={`${shared.num} ${Math.abs(unhedged) >= 1 ? shared.neg : shared.pos}`}
+                      className={`${shared.num} ${styles.cellUnhedged} ${
+                        Math.abs(unhedged) >= 1 ? shared.neg : shared.pos
+                      }`}
                     >
                       {money(unhedged)}
                     </td>

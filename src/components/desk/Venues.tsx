@@ -10,7 +10,7 @@ import { Tabs } from "./Tabs";
 import styles from "./Venues.module.css";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
-const COLLAPSED = 6;
+const COLLAPSED = 4;
 
 export function Venues({
   model,
@@ -110,17 +110,21 @@ export function Venues({
           </div>
 
           <div className={shared.tableWrap} role="radiogroup" aria-label={`${asset} venue`}>
-            <table className={`${shared.table} ${shared.stack}`}>
+            <table className={`${shared.table} ${styles.venueTable}`}>
               <caption className={shared.srOnly}>
                 {asset} perpetual venues, best net yield first
               </caption>
               <thead>
                 <tr>
                   <th scope="col">Market</th>
-                  <th scope="col">Rate</th>
+                  <th scope="col" className={styles.deskOnly}>
+                    Rate
+                  </th>
                   <th scope="col">Interval</th>
                   <th scope="col">Funding APR</th>
-                  <th scope="col">Basis</th>
+                  <th scope="col" className={styles.deskOnly}>
+                    Basis
+                  </th>
                   <th scope="col">Open interest</th>
                   <th scope="col">Net yield if used</th>
                 </tr>
@@ -131,7 +135,7 @@ export function Venues({
                   const fundingPositive = r.fundingAprPct >= 0;
                   return (
                     <tr key={r.market + r.symbol} data-selected={r.isSelected}>
-                      <td data-primary="true">
+                      <td className={styles.cellMarket}>
                         <label className={styles.pick} htmlFor={rid}>
                           <input
                             id={rid}
@@ -156,10 +160,10 @@ export function Venues({
                           </span>
                         </label>
                       </td>
-                      <td data-label="Rate" className={shared.num}>
+                      <td className={`${shared.num} ${styles.deskOnly}`}>
                         {percent(r.fundingRatePct, 4)}
                       </td>
-                      <td data-label="Interval" className={styles.intervalCell}>
+                      <td className={`${styles.intervalCell} ${styles.cellInterval}`}>
                         {intervalLabel({
                           hours: r.intervalHours,
                           verified: r.intervalVerified,
@@ -167,21 +171,19 @@ export function Venues({
                         })}
                       </td>
                       <td
-                        data-label="Funding APR"
-                        className={`${shared.num} ${fundingPositive ? shared.pos : shared.neg}`}
+                        className={`${shared.num} ${styles.cellFunding} ${
+                          fundingPositive ? shared.pos : shared.neg
+                        }`}
                       >
                         {percentSigned(r.fundingAprPct, 1)}
                       </td>
-                      <td data-label="Basis" className={shared.num}>
+                      <td className={`${shared.num} ${styles.deskOnly}`}>
                         {r.basisPct === null ? "None" : percentSigned(r.basisPct, 2)}
                       </td>
-                      <td data-label="Open interest" className={shared.num}>
+                      <td className={`${shared.num} ${styles.cellOi}`}>
                         {moneyCompact(r.openInterestUsd)}
                       </td>
-                      <td
-                        data-label="Net yield if used"
-                        className={`${shared.num} ${styles.netCell}`}
-                      >
+                      <td className={`${shared.num} ${styles.netCell} ${styles.cellNet}`}>
                         {percent(r.netApyIfUsedPct, 1)}
                       </td>
                     </tr>
@@ -203,10 +205,11 @@ export function Venues({
             )}
           </div>
           <p className={shared.note}>
-            Net yield if used is the whole-position yield on capital with this venue standing in for{" "}
-            {asset} and the other legs unchanged. Basis is the perpetual's premium to spot. Funding
-            intervals marked "standard, not checked" are the usual 8 hours; the venue did not
-            confirm them.
+            "Best" marks the highest net yield among venues whose funding interval is known; the
+            others are assumed at 8h. Net yield if used is the whole-position yield on capital with
+            this venue standing in for {asset} and the other legs unchanged. Basis is the
+            perpetual's premium to spot; intervals marked "standard, not checked" are the usual 8
+            hours without venue confirmation.
           </p>
         </Tabs>
       )}

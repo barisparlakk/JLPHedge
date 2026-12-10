@@ -92,15 +92,20 @@ export function Header({
                   Snapshot from {dateLabel(model.meta.capturedAt ?? model.meta.builtAt)}
                 </span>
               ) : (
-                <span className={styles.statusText}>
-                  Live data from slot {plain(model.meta.slot, 0)}
-                </span>
+                <>
+                  <span
+                    className={styles.statusText}
+                    title={`Live data from slot ${plain(model.meta.slot, 0)}`}
+                  >
+                    Live
+                  </span>
+                  <span className={styles.sep} aria-hidden="true" />
+                  <Updated at={fetchedAt} />
+                </>
               )
             ) : (
               <span className={styles.statusText}>Loading pool data</span>
             )}
-            <span className={styles.sep} aria-hidden="true" />
-            <Updated at={fetchedAt} />
           </div>
 
           <button

@@ -15,6 +15,14 @@ function rehedgeText(r: Record<AssetSymbol, number>): string {
   return parts.length ? parts.join(", ") : "None";
 }
 
+/** Colour leftover exposure by size of miss: neutral -> amber -> coral. */
+function missClass(pct: number): string | undefined {
+  const abs = Math.abs(pct);
+  if (abs >= 0.5) return shared.neg;
+  if (abs >= 0.1) return shared.warn;
+  return styles.missNeutral;
+}
+
 export function Shocks({ model }: { model: DeskModel }) {
   const uid = useId();
   return (
@@ -32,70 +40,84 @@ export function Shocks({ model }: { model: DeskModel }) {
       </p>
 
       <div className={shared.tableWrap}>
-        <table className={`${shared.table} ${shared.stack}`}>
+        <table className={`${shared.table} ${styles.shockTable}`}>
           <caption className={shared.srOnly}>
             Result of an instant price move in SOL, ETH and BTC
           </caption>
           <thead>
             <tr>
-              <th scope="col">Price shock</th>
-              <th scope="col">JLP value change</th>
-              <th scope="col">Hedge PnL</th>
-              <th scope="col">Left over, our hedge</th>
-              <th scope="col">Left over, pool-weight hedge</th>
-              <th scope="col">Re-hedge needed after</th>
+              <th scope="col">
+                <span className={styles.headFull}>Price shock</span>
+                <span className={styles.headShort} aria-hidden="true">
+                  Shock
+                </span>
+              </th>
+              <th scope="col">
+                <span className={styles.headFull}>JLP value change</span>
+                <span className={styles.headShort} aria-hidden="true">
+                  JLP
+                </span>
+              </th>
+              <th scope="col" className={styles.deskOnly}>
+                Hedge PnL
+              </th>
+              <th scope="col">
+                <span className={styles.headFull}>Left over, our hedge</span>
+                <span className={styles.headShort} aria-hidden="true">
+                  Our hedge
+                </span>
+              </th>
+              <th scope="col">
+                <span className={styles.headFull}>Left over, pool-weight hedge</span>
+                <span className={styles.headShort} aria-hidden="true">
+                  Pool-weight
+                </span>
+              </th>
+              <th scope="col" className={styles.deskOnly}>
+                Re-hedge needed after
+              </th>
             </tr>
           </thead>
           <tbody>
-            {model.scenarios.map((s) => {
-              const ourFlat = Math.abs(s.netPct) < 0.05;
-              const naiveAbs = Math.abs(s.naiveNetPct);
-              return (
-                <tr key={s.shockPct}>
-                  <td data-primary="true">
-                    <span className={s.shockPct < 0 ? styles.shockDown : styles.shockUp}>
-                      {percentSigned(s.shockPct, 0)}
-                    </span>
-                  </td>
-                  <td
-                    data-label="JLP value change"
-                    className={`${shared.num} ${s.navChangePct >= 0 ? shared.pos : shared.neg}`}
-                  >
-                    {percentSigned(s.navChangePct, 2)}
-                  </td>
-                  <td
-                    data-label="Hedge PnL"
-                    className={`${shared.num} ${s.hedgePnlPct >= 0 ? shared.pos : shared.neg}`}
-                  >
-                    {percentSigned(s.hedgePnlPct, 2)}
-                  </td>
-                  <td
-                    data-label="Left over, our hedge"
-                    className={`${shared.num} ${ourFlat ? shared.pos : shared.neg}`}
-                  >
-                    {percentSigned(s.netPct, 2)}
-                  </td>
-                  <td
-                    data-label="Left over, pool-weight hedge"
-                    className={`${shared.num} ${
-                      naiveAbs >= 0.5 ? shared.neg : naiveAbs >= 0.1 ? shared.warn : ""
-                    }`}
-                  >
-                    {percentSigned(s.naiveNetPct, 2)}
-                  </td>
-                  <td data-label="Re-hedge needed after" className={`${shared.num} ${styles.rehedge}`}>
-                    {rehedgeText(s.rehedgeUsd)}
-                  </td>
-                </tr>
-              );
-            })}
+            {model.scenarios.map((s) => (
+              <tr key={s.shockPct}>
+                <td>
+                  <span className={s.shockPct < 0 ? styles.shockDown : styles.shockUp}>
+                    {percentSigned(s.shockPct, 0)}
+                  </span>
+                </td>
+                <td className={`${shared.num} ${s.navChangePct >= 0 ? shared.pos : shared.neg}`}>
+                  {percentSigned(s.navChangePct, 2)}
+                </td>
+                <td
+                  className={`${shared.num} ${styles.deskOnly} ${
+                    s.hedgePnlPct >= 0 ? shared.pos : shared.neg
+                  }`}
+                >
+                  {percentSigned(s.hedgePnlPct, 2)}
+                </td>
+                <td className={`${shared.num} ${missClass(s.netPct)}`}>
+                  {percentSigned(s.netPct, 2)}
+                </td>
+                <td className={`${shared.num} ${missClass(s.naiveNetPct)}`}>
+                  {percentSigned(s.naiveNetPct, 2)}
+                </td>
+                <td className={`${shared.num} ${styles.deskOnly} ${styles.rehedge}`}>
+                  {rehedgeText(s.rehedgeUsd)}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
       <p className={shared.note}>
-        All figures are a share of your position's value. Assumptions: SOL, ETH and BTC move
-        together and instantly, traders' open positions stay as they are, nobody is liquidated, and
-        the hedge is the one in your ticket.{" "}
+        All figures are a share of your position's value. Leftover columns are coloured by size of
+        miss (neutral, amber, coral): any leftover, either way, is risk you did not ask for.{" "}
+        <span className={styles.mobileHint}>
+          Hedge PnL and post-shock re-hedge dollar amounts appear on wider screens.{" "}
+        </span>
+        Assumptions: SOL, ETH and BTC move together and instantly, traders' open positions stay as
+        they are, nobody is liquidated, and the hedge is the one in your ticket.{" "}
         <How figure={formulaFigure(model, "scenario_shock")} label="the shock table" />
       </p>
     </section>

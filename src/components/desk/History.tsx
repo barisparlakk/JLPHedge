@@ -11,12 +11,12 @@ import { niceTicks, useWidth } from "./useWidth";
 
 type Window = DeskInputs["decompositionWindow"];
 
-const WINDOWS: Array<{ id: Window; label: string }> = [
-  { id: 30, label: "30 days" },
-  { id: 90, label: "90 days" },
-  { id: 180, label: "180 days" },
-  { id: 365, label: "365 days" },
-  { id: "all", label: "All" },
+const WINDOWS: Array<{ id: Window; label: string; short: string }> = [
+  { id: 30, label: "30 days", short: "30d" },
+  { id: 90, label: "90 days", short: "90d" },
+  { id: 180, label: "180 days", short: "180d" },
+  { id: 365, label: "365 days", short: "365d" },
+  { id: "all", label: "All", short: "All" },
 ];
 
 type Key = "total" | "basket" | "fees" | "residual";
@@ -48,7 +48,7 @@ function Chart({ model }: { model: DeskModel }) {
   const [hover, setHover] = useState<number | null>(null);
   const series = model.decomposition.series;
   const W = Math.max(260, width);
-  const H = W < 480 ? 220 : 270;
+  const H = W < 480 ? 185 : 270;
   const pw = W - M.left - M.right;
   const ph = H - M.top - M.bottom;
 
@@ -282,7 +282,7 @@ export function History({
           Where JLP's return came from
         </h2>
         {model.meta.available.history && !failed ? (
-          <fieldset className={shared.segmented}>
+          <fieldset className={`${shared.segmented} ${styles.windowTabs}`}>
             <legend>Window</legend>
             {WINDOWS.map((w) => (
               <label key={String(w.id)} className={shared.segment}>
@@ -292,7 +292,12 @@ export function History({
                   checked={inputs.decompositionWindow === w.id}
                   onChange={() => onChange({ decompositionWindow: w.id })}
                 />
-                <span>{w.label}</span>
+                <span>
+                  <span className={styles.winFull}>{w.label}</span>
+                  <span className={styles.winShort} aria-hidden="true">
+                    {w.short}
+                  </span>
+                </span>
               </label>
             ))}
           </fieldset>
@@ -414,29 +419,37 @@ export function History({
               </p>
             </div>
             <div className={shared.tableWrap}>
-              <table className={`${shared.table} ${shared.stack}`}>
+              <table className={`${shared.table} ${styles.betaTable}`}>
                 <caption className={shared.srOnly}>Beta by asset</caption>
                 <thead>
                   <tr>
                     <th scope="col">Asset</th>
-                    <th scope="col">Measured beta</th>
-                    <th scope="col">Onchain delta share</th>
+                    <th scope="col">
+                      <span className={styles.headFull}>Measured beta</span>
+                      <span className={styles.headShort} aria-hidden="true">
+                        Beta
+                      </span>
+                    </th>
+                    <th scope="col">
+                      <span className={styles.headFull}>Onchain delta share</span>
+                      <span className={styles.headShort} aria-hidden="true">
+                        Onchain
+                      </span>
+                    </th>
                     <th scope="col">Reading</th>
                   </tr>
                 </thead>
                 <tbody>
                   {d.betas.map((b) => (
                     <tr key={b.symbol}>
-                      <td data-primary="true">{b.symbol}</td>
-                      <td data-label="Measured beta" className={shared.num}>
+                      <td className={styles.betaSym}>{b.symbol}</td>
+                      <td className={shared.num}>
                         {plain(b.beta, 3)} ± {plain(b.se, 3)}
                       </td>
-                      <td data-label="Onchain delta share" className={shared.num}>
-                        {plain(b.onchainDeltaShare, 3)}
-                      </td>
-                      <td data-label="Reading">
+                      <td className={shared.num}>{plain(b.onchainDeltaShare, 3)}</td>
+                      <td>
                         <span className={b.noisy ? styles.readingWarn : styles.readingGood}>
-                          {b.noisy ? "Noisy, wide error" : "Clear"}
+                          {b.noisy ? "Noisy" : "Clear"}
                         </span>
                       </td>
                     </tr>

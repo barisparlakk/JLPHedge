@@ -464,23 +464,57 @@
   gap: 0.625rem;
 }
 
-.select {
+.selectWrap {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 13.5rem;
+  max-width: 14rem;
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
   min-height: 2.25rem;
-  padding: 0 0.625rem;
+  padding: 0 2.125rem 0 0.75rem;
   background: var(--field);
   color: var(--ink);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   font-size: var(--step--2);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .select:hover {
   border-color: var(--edge);
+}
+
+.select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.selectChevron {
+  position: absolute;
+  right: 0.6875rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+  transition: color 140ms ease;
+}
+
+.selectWrap:hover .selectChevron,
+.selectWrap:focus-within .selectChevron {
+  color: var(--ink);
 }
 
 /* Execution assumptions disclosure */
@@ -536,4 +570,59 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .wellInput {
+    min-height: var(--tap);
+  }
+
+  .chip {
+    min-height: var(--tap);
+  }
+
+  .holder {
+    min-height: var(--tap);
+  }
+
+  .holdersAttr a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .range {
+    height: var(--tap);
+  }
+
+  .range::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -8.5px;
+  }
+
+  .range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
+
+  .select {
+    min-height: var(--tap);
+  }
+
+  .summary {
+    min-height: var(--tap);
+  }
+}
+
+@media (max-width: 699px) {
+  .card {
+    gap: 0.55rem;
+    padding: 0.875rem;
+  }
+
+  .amountWell {
+    gap: 0.3rem;
+    padding: 0.5rem 0.625rem;
+  }
 }

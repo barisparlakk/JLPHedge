@@ -143,3 +143,10 @@
   color: var(--bad);
   font-weight: 650;
 }
+
+@media (max-width: 699px) {
+  .order {
+    padding: 0.5rem 0.625rem;
+    gap: 0.2rem;
+  }
+}

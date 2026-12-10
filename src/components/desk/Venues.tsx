@@ -45,6 +45,7 @@ export function Venues({
   }, [rows, showAll]);
 
   const consensus = model.consensusFundingAprPct[asset];
+  const pastYearFunding = model.fundingPastYearPct[asset];
   const marketOi = model.market[asset];
   const hedged = inputs.hedgedAssets.includes(asset);
   const chosen = inputs.venueByAsset[asset];
@@ -96,6 +97,18 @@ export function Venues({
                 <How figure={consensus} label={`${asset} consensus funding`} />
                 {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
               </p>
+              {pastYearFunding && (
+                <p className={styles.pastYearFunding}>
+                  Past year on Hyperliquid:{" "}
+                  <strong className={pastYearFunding.value >= 0 ? shared.pos : shared.neg}>
+                    {percentSigned(pastYearFunding.value, 1)}
+                  </strong>{" "}
+                  <How
+                    figure={pastYearFunding}
+                    label={`${asset} past-year Hyperliquid funding`}
+                  />
+                </p>
+              )}
               {marketOi && (
                 <p className={styles.marketOi}>
                   Open interest, all venues:{" "}

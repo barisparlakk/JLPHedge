@@ -5,7 +5,7 @@ import type { AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
 import { formulaFigure } from "./context";
 import { How } from "./How";
 import styles from "./Bands.module.css";
-import { money, percent, percentSigned, plain } from "./fmt";
+import { dateLabel, money, percent, percentSigned, plain } from "./fmt";
 import shared from "./shared.module.css";
 import { useWidth } from "./useWidth";
 
@@ -305,17 +305,36 @@ export function Bands({
           </div>
 
           <p className={shared.note}>
-            Funding is assumed constant in the backtest, held at the consensus rate for each asset:{" "}
-            {funding} a year. Real funding moves, so read the return columns as a comparison between
-            bands, not a forecast.{" "}
-            <How
-              figure={formulaFigure(model, "band_backtest", [
-                "cg-market-chart",
-                "defillama-lp-revenue",
-                "cg-derivatives",
-              ])}
-              label="the band backtest"
-            />
+            {b.params.fundingAssumption === "actual" ? (
+              <>
+                Replayed from {dateLabel(b.params.startDate)} to {dateLabel(b.params.endDate)} with
+                actual daily Hyperliquid funding ({funding} annualised over this window) and rolling
+                betas fitted only on prices known the day before, because historic onchain deltas
+                are not available.{" "}
+                <How
+                  figure={formulaFigure(model, "band_backtest", [
+                    "cg-market-chart",
+                    "defillama-lp-revenue",
+                    "hyperliquid-funding",
+                  ])}
+                  label="the band backtest"
+                />
+              </>
+            ) : (
+              <>
+                Funding history did not load, so funding is assumed constant in the backtest, held
+                at the consensus rate for each asset: {funding} a year. Real funding moves, so read
+                the return columns as a comparison between bands, not a forecast.{" "}
+                <How
+                  figure={formulaFigure(model, "band_backtest", [
+                    "cg-market-chart",
+                    "defillama-lp-revenue",
+                    "cg-derivatives",
+                  ])}
+                  label="the band backtest"
+                />
+              </>
+            )}
           </p>
         </>
       )}

@@ -2,7 +2,7 @@
 
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AprSource, DeskInputs, DeskModel } from "../../lib/desk";
+import type { AprSource, AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
 import { useDevnetMemo, useSignPolicy, type HedgePolicy } from "../../lib/solana-client";
 import { Num } from "./How";
 import { money, moneySigned, percent, percentSigned } from "./fmt";
@@ -224,6 +224,37 @@ export function Ticket({ model, inputs }: { model: DeskModel; inputs?: DeskInput
   const costPct = (apy.tradingCostUsd.value / posUsd) * 100;
   const periodPhrase = PERIOD_PHRASE[apy.aprSourceUsed];
 
+  const pastYearAssets = (["SOL", "ETH", "BTC"] as AssetSymbol[]).filter(
+    (a) => model.fundingPastYearPct[a] !== null,
+  );
+  const pastYearSummary =
+    pastYearAssets.length > 0
+      ? pastYearAssets
+          .map((a) => `${a} ${percentSigned(model.fundingPastYearPct[a]!.value, 1)}`)
+          .join(", ")
+      : null;
+
+  let todayWeightedFunding: number | null = null;
+  let pastYearWeightedFunding: number | null = null;
+  const totalTicketShort = model.ticket.reduce((s, l) => s + l.notionalUsd.value, 0);
+  if (
+    totalTicketShort > 0 &&
+    model.ticket.every((l) => model.fundingPastYearPct[l.symbol] !== null)
+  ) {
+    todayWeightedFunding =
+      model.ticket.reduce((s, l) => s + l.notionalUsd.value * l.fundingAprPct.value, 0) /
+      totalTicketShort;
+    pastYearWeightedFunding =
+      model.ticket.reduce(
+        (s, l) => s + l.notionalUsd.value * model.fundingPastYearPct[l.symbol]!.value,
+        0,
+      ) / totalTicketShort;
+  }
+  const fundingFarFromTypical =
+    todayWeightedFunding !== null &&
+    pastYearWeightedFunding !== null &&
+    Math.abs(todayWeightedFunding - pastYearWeightedFunding) > 3;
+
   return (
     <section className={shared.card} aria-labelledby={headingId}>
       <div className={shared.cardHead}>
@@ -274,7 +305,14 @@ export function Ticket({ model, inputs }: { model: DeskModel; inputs?: DeskInput
           </span>
         </div>
         <div className={styles.ledgerRow}>
-          <span className={styles.ledgerKey}>Weighted short funding, per year</span>
+          <span className={styles.ledgerKeyWrap}>
+            <span className={styles.ledgerKey}>Weighted short funding, per year</span>
+            {pastYearSummary && (
+              <span className={styles.ledgerSub}>
+                Past year on Hyperliquid: {pastYearSummary}
+              </span>
+            )}
+          </span>
           <span
             className={`${apy.fundingUsd.value >= 0 ? styles.ledgerPos : styles.ledgerNeg} ${styles.colPct}`}
           >
@@ -323,6 +361,15 @@ export function Ticket({ model, inputs }: { model: DeskModel; inputs?: DeskInput
       <p className={shared.note}>
         This current rate assumes {periodPhrase} and today's funding continue while the hedge
         offsets SOL, ETH and BTC price moves.{" "}
+        {fundingFarFromTypical &&
+          todayWeightedFunding !== null &&
+          pastYearWeightedFunding !== null && (
+            <>
+              Today's funding ({percentSigned(todayWeightedFunding, 1)}) is far from typical: over
+              the past year on Hyperliquid the same legs averaged{" "}
+              {percentSigned(pastYearWeightedFunding, 1)}.{" "}
+            </>
+          )}
         {apy.replay ? (
           <>
             It leaves out traders' wins and losses against the pool, which moved JLP by{" "}

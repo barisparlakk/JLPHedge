@@ -21,9 +21,9 @@ It places no trades and holds no funds.
 - **Real exposure.** Decodes the Jupiter Perps Pool and Custody accounts on mainnet and computes net delta per asset: tokens owned, minus tokens locked for traders, plus the pool's side of open shorts.
 - **Hedge ticket.** Short sizes for SOL, ETH and BTC for any JLP amount, hedge ratio and leverage, next to what a pool-weight hedge would have told you to do.
 - **Where to short.** Funding, basis and open interest across perp venues, with the net yield of the whole position if you used each one.
-- **Net yield, line by line.** Fees, funding, trading cost and the margin you lock up. The current rate sits beside a replay of the same hedge over the past year, so a good month doesn't pass for a forecast.
+- **Net yield, line by line.** Fees, funding, trading cost and the margin you lock up, with past-year Hyperliquid funding shown beside today's rate. The current rate sits beside a replay of the same hedge over the past year using real daily funding and no look-ahead, so a good month doesn't pass for a forecast.
 - **Where JLP's return came from.** Daily returns split into the SOL/ETH/BTC basket, fees, and the rest (mostly traders winning or losing against the pool).
-- **Rebalance bands.** What 2%, 5%, 10% and "never" would have cost and how far each drifted.
+- **Rebalance bands.** What 2%, 5%, 10% and "never" would have returned and cost using real daily Hyperliquid funding and rolling betas known the day before, and how far each drifted.
 - **If prices move.** What is left over after a ±5% to ±30% shock, for this hedge and for a pool-weight hedge.
 - **Getting out.** How your position compares with the depth and daily volume of JLP's DEX pools, and the DEX price against NAV.
 - **Signed policy.** Sign the hedge plan with your wallet for free, and optionally write its hash to Solana devnet as a memo.
@@ -71,7 +71,7 @@ Snapshot of 10 Dec 2026, slot 479,722,574:
 
 - The hedge offsets SOL, ETH and BTC price moves. It does not cover traders winning against the pool, stablecoin depegs, exchange risk, or liquidation of your shorts.
 - Funding changes every few hours. The current-rate yield assumes today's funding and the chosen fee period continue.
-- Historical funding is not available from our sources, so the one-year replay holds today's market-wide funding constant.
+- Historic onchain deltas are not available, so the one-year replay and band backtest size each day's hedge from rolling 90-day betas fitted only on prices known the day before, using Hyperliquid's historical funding (other venues can differ).
 - Not financial advice.
 
 ## Run it
@@ -115,4 +115,4 @@ src/app/api             server routes
 fixtures                real captured responses used by tests and snapshot mode
 ```
 
-Other data: LP fee revenue from [DeFiLlama](https://defillama.com), pool cross-check from Jupiter's public API.
+Other data: LP fee revenue from [DeFiLlama](https://defillama.com), daily perpetual funding history from [Hyperliquid](https://hyperliquid.xyz), pool cross-check from Jupiter's public API.

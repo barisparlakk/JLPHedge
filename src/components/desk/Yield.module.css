@@ -93,6 +93,10 @@
   font-weight: 700;
 }
 
+.kpiReplayMuted {
+  color: var(--ink-3);
+}
+
 .pillGood,
 .pillBad,
 .pillWarn {

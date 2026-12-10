@@ -105,6 +105,9 @@ describe("desk sections render from the fixture model", () => {
     expect(html).toContain("vs 20.8% unhedged");
     expect(html).toContain("Past year, replayed:");
     expect(html).toContain(">4.5%<");
+    expect(html).toContain("holding JLP: −29.8%");
+    expect(html).toContain("Past year on Hyperliquid: SOL +1.3%, ETH +6.0%, BTC +5.8%");
+    expect(html).toContain("is far from typical");
     expect(html).not.toContain("removes the price risk");
     expect(html).toContain("offsets SOL, ETH and BTC price moves");
   });
@@ -149,11 +152,24 @@ describe("desk sections render from the fixture model", () => {
     expect(intervalLabelShort({ hours: 8, verified: false, assumed: true })).toBe("8h, assumed");
   });
 
-  it("states the funding assumption and the beta verdict from the model", () => {
+  it("states the funding basis (actual and fallback) and the beta verdict from the model", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toContain("Funding is assumed constant");
+    expect(html).toContain("actual daily Hyperliquid funding");
+    expect(html).toContain("prices known the day before");
     expect(html).toContain(model.decomposition.betaSum.agrees ? "These agree." : "do not agree");
+
+    const fallbackModel = build({}, { funding: null });
+    const fallbackHtml = renderAll(fallbackModel, DEFAULT_INPUTS);
+    expectClean(fallbackHtml);
+    expect(fallbackHtml).toContain("funding is assumed constant");
+  });
+
+  it("shows past-year Hyperliquid funding beside consensus funding in Where to short", () => {
+    const model = build();
+    const html = renderAll(model, DEFAULT_INPUTS);
+    expect(html).toContain("Past year on Hyperliquid:");
+    expect(html).toContain("+1.3%");
   });
 
   it("shows market-wide open interest beside consensus funding in Where to short", () => {

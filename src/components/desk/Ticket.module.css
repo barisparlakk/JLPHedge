@@ -205,9 +205,22 @@
   border-bottom: 0;
 }
 
+.ledgerKeyWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
 .ledgerKey {
   color: var(--ink-2);
   font-weight: 500;
+}
+
+.ledgerSub {
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  line-height: 1.35;
 }
 
 .ledgerPct,

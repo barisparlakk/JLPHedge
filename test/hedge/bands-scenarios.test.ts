@@ -89,6 +89,71 @@ describe("runBandBacktest (hand-computed 2-day toy path)", () => {
     expect(bandInf.fundingUsd).toBeCloseTo(11.0, 9);
     expect(bandInf.finalEquity).toBeCloseTo(9_901.0, 9);
     expect(bandInf.maxDrawdownPct).toBeCloseTo(4.95, 9);
+
+    // Ex-funding: remove the $10.25 / $11.00 funding cashflow and annualize over 2 days
+    expect(band5.annualizedReturnExFundingPct).toBeCloseTo(
+      (Math.pow(9_814.25 / 10_000, 365 / 2) - 1) * 100,
+      6,
+    );
+    expect(band5.fundingContributionPct).toBeCloseTo(
+      band5.annualizedReturnPct - band5.annualizedReturnExFundingPct,
+      9,
+    );
+    expect(bandInf.annualizedReturnExFundingPct).toBeCloseTo(
+      (Math.pow(9_890.0 / 10_000, 365 / 2) - 1) * 100,
+      6,
+    );
+    // Traded notional: one rebalance of $750, cost = 750 * 0.001
+    expect(band5.tradedNotionalUsd).toBeCloseTo(750, 9);
+    expect(bandInf.tradedNotionalUsd).toBe(0);
+  });
+
+  it("defaults constant funding to the verified-venue consensus and refuses to run without a source", () => {
+    const days = [
+      { date: "2026-01-01", rJlp: 0, rSol: 0, rEth: 0, rBtc: 0 },
+      { date: "2026-01-02", rJlp: 0, rSol: 0, rEth: 0, rBtc: 0 },
+    ];
+    const quote = (
+      market: string,
+      fundingAprPct: number,
+      openInterestUsd: number,
+      intervalVerified: boolean,
+    ) => ({
+      market,
+      symbol: "X",
+      fundingRatePct: 0,
+      intervalHours: 1,
+      intervalAssumed: false,
+      intervalVerified,
+      fundingAprPct,
+      basisPct: null,
+      spreadPct: null,
+      openInterestUsd,
+      volume24hUsd: null,
+      lastTradedAt: 0,
+    });
+    const matrix = {
+      SOL: [
+        quote("A", 100, 10_000_000, false), // best single venue, but unverified
+        quote("B", 10, 30_000_000, true),
+        quote("C", 20, 10_000_000, true),
+      ],
+      ETH: [],
+      BTC: [],
+    };
+    // Consensus = (30M * 10 + 10M * 20) / 40M = 12.5% APR
+    const [row] = runBandBacktest(days, {
+      positionUsd: 10_000,
+      matrix,
+      constantTargetBetas: { SOL: 1, ETH: 0, BTC: 0 },
+      bands: [Infinity],
+    });
+    expect(row!.fundingUsd).toBeCloseTo(2 * 10_000 * (12.5 / 100 / 365), 9);
+    expect(() =>
+      runBandBacktest(days, {
+        constantTargetBetas: { SOL: 1, ETH: 0, BTC: 0 },
+      }),
+    ).toThrow(RangeError);
   });
 });
 

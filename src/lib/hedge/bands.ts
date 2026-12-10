@@ -1,4 +1,5 @@
 import type { HedgeAssetSymbol } from "../jupiter/constants";
+import { consensusFundingAprPct, type VenueMatrix } from "./funding";
 
 export type TargetBetas = Readonly<Record<HedgeAssetSymbol, number>>;
 
@@ -16,10 +17,14 @@ export interface BandBacktestOptions {
   /** Initial JLP position size in USD (default $10,000). */
   positionUsd?: number;
   /**
-   * Constant parametric funding APR (%) per asset taken from the live CoinGecko snapshot.
-   * Positive = shorts receive funding. Explicitly labeled `"assumed constant"` on results.
+   * Constant parametric funding APR (%) per asset. Positive = shorts receive funding.
+   * Explicitly labeled `"assumed constant"` on results. When omitted it defaults to the
+   * open-interest-weighted consensus across verified venues (`consensusFundingAprPct(matrix, asset)`),
+   * which requires `matrix`. It deliberately does NOT default to the best single venue.
    */
-  fundingAprPct: Readonly<Record<HedgeAssetSymbol, number>>;
+  fundingAprPct?: Readonly<Record<HedgeAssetSymbol, number>>;
+  /** Venue matrix used to derive the consensus funding when `fundingAprPct` is not given. */
+  matrix?: VenueMatrix;
   /**
    * Optional constant target hedge betas (e.g. current onchain `deltaShare`s).
    * When omitted, each day uses `day.targetBetas` (rolling betas).
@@ -57,6 +62,16 @@ export interface BandBacktestResult {
   totalReturnPct: number;
   /** Compounded annualized return (%): `((finalEquity / positionUsd)^(365 / nDays) - 1) * 100`. */
   annualizedReturnPct: number;
+  /**
+   * Annualized return with the funding cashflow removed: `(((finalEquity - fundingUsd) / positionUsd)^(365 / nDays) - 1) * 100`.
+   * Exact, because positions do not depend on equity, so funding enters equity additively.
+   * Reads the hedge quality separately from the funding assumption.
+   */
+  annualizedReturnExFundingPct: number;
+  /** `annualizedReturnPct - annualizedReturnExFundingPct`, in percentage points per year. */
+  fundingContributionPct: number;
+  /** Sum of absolute rebalance trade notionals in USD (`totalCostUsd / costRate`). */
+  tradedNotionalUsd: number;
   /** Sample standard deviation of daily hedged portfolio returns (%) — tracking error. */
   dailyHedgedPnlStdevPct: number;
   /** Maximum peak-to-trough equity drawdown magnitude in percentage points (>= 0). */
@@ -119,6 +134,9 @@ function simulateSingleBand(
       finalEquity: positionUsd,
       totalReturnPct: 0,
       annualizedReturnPct: 0,
+      annualizedReturnExFundingPct: 0,
+      fundingContributionPct: 0,
+      tradedNotionalUsd: 0,
       dailyHedgedPnlStdevPct: 0,
       maxDrawdownPct: 0,
       worstDayPct: 0,
@@ -135,6 +153,7 @@ function simulateSingleBand(
   let rebalances = 0;
   let totalCostUsd = 0;
   let totalFundingUsd = 0;
+  let tradedNotionalUsd = 0;
 
   const initBetas = getTargetBetas(days[0]!, constantTargetBetas);
   const shortNotional: Record<HedgeAssetSymbol, number> = {
@@ -197,6 +216,7 @@ function simulateSingleBand(
         shortNotional[sym] = targets[sym];
       }
       cost = tradedNotional * costRate;
+      tradedNotionalUsd += tradedNotional;
       rebalances += 1;
       totalCostUsd += cost;
       rebalanced = true;
@@ -229,10 +249,12 @@ function simulateSingleBand(
 
   const totalReturnPct =
     positionUsd > 0 ? (equity / positionUsd - 1) * 100 : 0;
-  const annualizedReturnPct =
-    positionUsd > 0 && equity > 0
-      ? (Math.pow(equity / positionUsd, 365 / days.length) - 1) * 100
+  const annualize = (finalValue: number): number =>
+    positionUsd > 0 && finalValue > 0
+      ? (Math.pow(finalValue / positionUsd, 365 / days.length) - 1) * 100
       : -100;
+  const annualizedReturnPct = annualize(equity);
+  const annualizedReturnExFundingPct = annualize(equity - totalFundingUsd);
 
   return {
     band,
@@ -244,10 +266,29 @@ function simulateSingleBand(
     finalEquity: equity,
     totalReturnPct,
     annualizedReturnPct,
+    annualizedReturnExFundingPct,
+    fundingContributionPct: annualizedReturnPct - annualizedReturnExFundingPct,
+    tradedNotionalUsd,
     dailyHedgedPnlStdevPct: sampleStdev(dailyReturnsPct),
     maxDrawdownPct,
     worstDayPct: Number.isFinite(worstDayPct) ? worstDayPct : 0,
     equityCurve,
+  };
+}
+
+function resolveFundingAprPct(
+  opts: BandBacktestOptions,
+): Readonly<Record<HedgeAssetSymbol, number>> {
+  if (opts.fundingAprPct) return opts.fundingAprPct;
+  if (!opts.matrix) {
+    throw new RangeError(
+      "runBandBacktest needs either `fundingAprPct` or a venue `matrix` to derive the consensus funding",
+    );
+  }
+  return {
+    SOL: consensusFundingAprPct(opts.matrix, "SOL") ?? 0,
+    ETH: consensusFundingAprPct(opts.matrix, "ETH") ?? 0,
+    BTC: consensusFundingAprPct(opts.matrix, "BTC") ?? 0,
   };
 }
 
@@ -260,7 +301,7 @@ function simulateSingleBand(
  * - Each day:
  *   - `jlpValue *= (1 + r_jlp)`
  *   - `shortPnl_i = -short_i * r_i`
- *   - `funding_i  = short_i * (fundingAprPct_i / 100) / 365` (assumed constant live rate)
+ *   - `funding_i  = short_i * (fundingAprPct_i / 100) / 365` (assumed constant; default = verified-venue consensus)
  *   - `short_i   *= (1 + r_i)`
  *   - `drift_i    = |short_i - β_i * jlpValue| / jlpValue`
  *   - If `max_i(drift_i) > band`, rebalance all legs to `β_i * jlpValue` at cost
@@ -280,13 +321,14 @@ export function runBandBacktest(
   const slippageBps = opts.slippageBps ?? 2;
   const costRate = (takerFeeBps + slippageBps) / 10_000;
   const bands = opts.bands ?? DEFAULT_BANDS;
+  const fundingAprPct = resolveFundingAprPct(opts);
 
   return bands.map((band) =>
     simulateSingleBand(
       days,
       band,
       positionUsd,
-      opts.fundingAprPct,
+      fundingAprPct,
       costRate,
       opts.constantTargetBetas,
     ),

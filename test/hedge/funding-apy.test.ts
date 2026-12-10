@@ -6,6 +6,7 @@ import {
 } from "../../src/lib/hedge/apy";
 import {
   annualizeFundingPct,
+  consensusFundingAprPct,
   venueMatrix,
   type CoinGeckoDerivativeTicker,
 } from "../../src/lib/hedge/funding";
@@ -413,5 +414,82 @@ describe("netHedgedApy (hand-computed)", () => {
     expect(rows[0]!.apy.netApyOnCapitalPct).toBeGreaterThan(
       rows[1]!.apy.netApyOnCapitalPct,
     );
+  });
+});
+
+describe("dYdX interval flag and consensus funding", () => {
+  const now = 1_800_000_000;
+  const base = {
+    index_id: "SOL",
+    contract_type: "perpetual",
+    last_traded_at: now,
+  } as const;
+  const tickers: CoinGeckoDerivativeTicker[] = [
+    // Hyperliquid 1h: 0.001% * 8760 = 8.76% APR, OI $100M (verified)
+    {
+      ...base,
+      market: "Hyperliquid (Futures)",
+      symbol: "SOL-USD",
+      funding_rate: 0.001,
+      open_interest: 100_000_000,
+    },
+    // OKX 8h: 0.01% * 1095 = 10.95% APR, OI $300M (verified)
+    {
+      ...base,
+      market: "OKX (Futures)",
+      symbol: "SOL-USDT-SWAP",
+      funding_rate: 0.01,
+      open_interest: 300_000_000,
+    },
+    // Binance 8h is listed but unverified: excluded from the consensus, still eligible as best venue
+    {
+      ...base,
+      market: "Binance (Futures)",
+      symbol: "SOLUSDT",
+      funding_rate: 0.02,
+      open_interest: 900_000_000,
+    },
+    // dYdX: highest APR if read as 1h, but flagged assumed
+    {
+      ...base,
+      market: "dYdX Chain",
+      symbol: "SOL-USD",
+      funding_rate: 0.01,
+      open_interest: 50_000_000,
+    },
+    // Verified but below the $5M floor: ignored by the consensus
+    {
+      ...base,
+      market: "Pacifica",
+      symbol: "SOL-USDC",
+      funding_rate: 0.5,
+      open_interest: 4_000_000,
+    },
+  ];
+
+  it("keeps dYdX at 1h but flags it assumed, so it is never the best venue", () => {
+    const matrix = venueMatrix(tickers, { minOpenInterestUsd: 1_000_000 });
+    const dydx = matrix.SOL.find((q) => q.market === "dYdX Chain")!;
+    expect(dydx.intervalHours).toBe(1);
+    expect(dydx.intervalAssumed).toBe(true);
+    expect(dydx.intervalVerified).toBe(false);
+    expect(dydx.fundingAprPct).toBeCloseTo(0.01 * 8760, 9);
+
+    const best = bestVenuePerAsset(matrix);
+    expect(best.SOL?.market).not.toBe("dYdX Chain");
+    expect(best.SOL?.market).toBe("Pacifica");
+  });
+
+  it("weights verified venues with OI >= $5M by open interest", () => {
+    const matrix = venueMatrix(tickers, { minOpenInterestUsd: 1_000_000 });
+    // Hand computation: (100M * 8.76 + 300M * 10.95) / 400M = 10.4025
+    expect(consensusFundingAprPct(matrix, "SOL")).toBeCloseTo(10.4025, 9);
+    // A lower floor admits Pacifica (0.5% * 8760 = 4,380% APR, OI $4M)
+    // (100M * 8.76 + 300M * 10.95 + 4M * 4380) / 404M = 21,681 / 404
+    expect(consensusFundingAprPct(matrix, "SOL", 1_000_000)).toBeCloseTo(
+      21_681 / 404,
+      9,
+    );
+    expect(consensusFundingAprPct(matrix, "ETH")).toBeNull();
   });
 });

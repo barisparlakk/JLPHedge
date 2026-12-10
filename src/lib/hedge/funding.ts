@@ -14,14 +14,21 @@ export interface VenueFundingIntervalEntry {
   readonly hours: number;
   readonly source: string;
   readonly verified: boolean;
+  /**
+   * True when `hours` is a best guess that could not be proven against the venue's own API.
+   * Quotes from such venues are flagged `intervalAssumed` and never picked as the best venue.
+   */
+  readonly assumed?: boolean;
+  readonly note?: string;
 }
 
 export interface ResolvedVenueFundingInterval {
   readonly hours: number;
   readonly source: string;
   readonly verified: boolean;
-  /** True when the venue was not found in `VENUE_FUNDING_INTERVAL_HOURS` and fell back to 8h. */
+  /** True when the venue is unlisted (fell back to 8h) or its listed interval is flagged `assumed`. */
   readonly assumed: boolean;
+  readonly note?: string;
 }
 
 /**
@@ -31,7 +38,10 @@ export interface ResolvedVenueFundingInterval {
  * - `Hyperliquid (Futures)`: CoinGecko shows its 0.00125% baseline (= 0.01%/8h ÷ 8), matching Hyperliquid hourly funding.
  * - `Pacifica`: https://pacifica.gitbook.io/docs/trading-on-pacifica/funding-rates
  * - `Phoenix`: https://solanacompass.com/trading/perps/funding-rates and Solflare Perps docs
- * - `dYdX Chain`: dYdX v4 protocol hourly funding settlement
+ *
+ * Assumed (excluded from best-venue selection and from the consensus):
+ * - `dYdX Chain`: protocol settles hourly, but CoinGecko's figure cannot be proven to be per hour
+ *   (unit unverified), so it is kept at 1h with `assumed: true`.
  *
  * 8-hour venues:
  * - `OKX (Futures)`: verified directly against OKX public funding API (`fixtures/external/okx-funding-btc.json`)
@@ -60,8 +70,11 @@ export const VENUE_FUNDING_INTERVAL_HOURS: Readonly<
   },
   "dYdX Chain": {
     hours: 1,
-    verified: true,
-    source: "dYdX v4 protocol documentation (hourly funding)",
+    verified: false,
+    assumed: true,
+    note: "unverified unit",
+    source:
+      "dYdX v4 settles funding hourly, but CoinGecko's reported unit could not be verified",
   },
 
   // 8-hour funding venues
@@ -122,7 +135,8 @@ export function resolveVenueFundingInterval(
       hours: entry.hours,
       source: entry.source,
       verified: entry.verified,
-      assumed: false,
+      assumed: entry.assumed ?? false,
+      ...(entry.note !== undefined ? { note: entry.note } : {}),
     };
   }
   return {
@@ -178,6 +192,8 @@ export interface VenueQuote {
   intervalHours: number;
   /** True when the venue is not in `VENUE_FUNDING_INTERVAL_HOURS` and fell back to 8h. */
   intervalAssumed: boolean;
+  /** True only for venues whose interval is listed with `verified: true` (and not assumed). */
+  intervalVerified: boolean;
   /** Simple annualized funding APR in percentage points (positive = shorts receive). */
   fundingAprPct: number;
   basisPct: number | null;
@@ -283,6 +299,7 @@ export function venueMatrix(
       fundingRatePct: ticker.funding_rate,
       intervalHours: interval.hours,
       intervalAssumed: interval.assumed,
+      intervalVerified: interval.verified && !interval.assumed,
       fundingAprPct,
       basisPct:
         typeof ticker.basis === "number" && Number.isFinite(ticker.basis)
@@ -315,4 +332,33 @@ export function venueMatrix(
   }
 
   return result;
+}
+
+/** Minimum open interest (USD) for a venue to count toward the consensus funding figure. */
+export const CONSENSUS_MIN_OPEN_INTEREST_USD = 5_000_000;
+
+/**
+ * Open-interest-weighted mean funding APR (%) across VERIFIED venues with open interest of at least
+ * `minOpenInterestUsd` (default $5M) for one asset:
+ *
+ *   `consensusAprPct = Σ (OI_v × aprPct_v) / Σ OI_v`
+ *
+ * Venues with an assumed or unverified interval are excluded. Returns `null` when no venue qualifies.
+ * This is the funding figure to assume for a long horizon, because it does not depend on whichever
+ * single venue happens to be highest today.
+ */
+export function consensusFundingAprPct(
+  matrix: VenueMatrix,
+  asset: HedgeAssetSymbol,
+  minOpenInterestUsd: number = CONSENSUS_MIN_OPEN_INTEREST_USD,
+): number | null {
+  let weighted = 0;
+  let totalOi = 0;
+  for (const quote of matrix[asset]) {
+    if (!quote.intervalVerified || quote.intervalAssumed) continue;
+    if (quote.openInterestUsd < minOpenInterestUsd) continue;
+    weighted += quote.openInterestUsd * quote.fundingAprPct;
+    totalOi += quote.openInterestUsd;
+  }
+  return totalOi > 0 ? weighted / totalOi : null;
 }

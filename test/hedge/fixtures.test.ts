@@ -14,6 +14,7 @@ import {
   type TimestampValuePair,
 } from "../../src/lib/hedge/decomposition";
 import {
+  consensusFundingAprPct,
   venueMatrix,
   type CoinGeckoDerivativeTicker,
 } from "../../src/lib/hedge/funding";
@@ -240,16 +241,25 @@ describe.skipIf(!allFixturesExist)("real fixtures end-to-end", () => {
       `Trailing LP fee yield vs recomputed AUM: 7d=${feeSummary.trailing7d.aprPct.toFixed(2)}%, 30d=${feeSummary.trailing30d.aprPct.toFixed(2)}%, 365d=${feeSummary.trailing365d.aprPct.toFixed(2)}% (Jupiter published APR=${snapshot.feeAprPct.toFixed(2)}%)`,
     );
 
-    // Band backtest using live best-venue funding APRs (assumed constant)
+    // Band backtest using the verified-venue consensus funding (assumed constant)
     const tickers = JSON.parse(
       readFileSync(derivPath, "utf-8"),
     ) as CoinGeckoDerivativeTicker[];
-    const best = bestVenuePerAsset(venueMatrix(tickers));
-    const fundingAprPct = {
-      SOL: best.SOL!.fundingAprPct,
-      ETH: best.ETH!.fundingAprPct,
-      BTC: best.BTC!.fundingAprPct,
+    const matrix = venueMatrix(tickers);
+    const consensus = {
+      SOL: consensusFundingAprPct(matrix, "SOL"),
+      ETH: consensusFundingAprPct(matrix, "ETH"),
+      BTC: consensusFundingAprPct(matrix, "BTC"),
     };
+    expect(consensus.SOL).not.toBeNull();
+    expect(consensus.ETH).not.toBeNull();
+    expect(consensus.BTC).not.toBeNull();
+    const fundingAprPct = {
+      SOL: consensus.SOL!,
+      ETH: consensus.ETH!,
+      BTC: consensus.BTC!,
+    };
+    const bestFunding = bestVenuePerAsset(matrix);
 
     const backtestDays = decomp.days.map((d) => ({
       date: d.date,
@@ -272,39 +282,46 @@ describe.skipIf(!allFixturesExist)("real fixtures end-to-end", () => {
 
     const rollingBands = runBandBacktest(backtestDays, {
       positionUsd: 10_000,
-      fundingAprPct,
+      matrix,
     });
     const constantBands = runBandBacktest(backtestDays, {
+      positionUsd: 10_000,
+      matrix,
+      constantTargetBetas: onchainTargetBetas,
+    });
+    // Defaulting through the matrix must equal passing the consensus explicitly.
+    const explicitBands = runBandBacktest(backtestDays, {
       positionUsd: 10_000,
       fundingAprPct,
       constantTargetBetas: onchainTargetBetas,
     });
-
-    console.log(
-      `\n=== Rebalance-Band Backtest ($10,000 JLP, ${backtestDays.length} days, live best-venue funding assumed constant: SOL=${fundingAprPct.SOL.toFixed(2)}%, ETH=${fundingAprPct.ETH.toFixed(2)}%, BTC=${fundingAprPct.BTC.toFixed(2)}%) ===`,
+    expect(explicitBands.map((b) => b.finalEquity)).toEqual(
+      constantBands.map((b) => b.finalEquity),
     );
-    console.log("Mode: Rolling 90d OLS betas (no look-ahead):");
-    for (const b of rollingBands) {
-      expect(Number.isFinite(b.finalEquity)).toBe(true);
-      expect(Number.isFinite(b.annualizedReturnPct)).toBe(true);
-      const label = Number.isFinite(b.band)
-        ? `${(b.band * 100).toFixed(0)}%`
-        : "Inf";
-      console.log(
-        `  band=${label.padEnd(4)} rebal=${String(b.rebalances).padStart(3)} cost=$${b.totalCostUsd.toFixed(2).padStart(6)} funding=$${b.fundingUsd.toFixed(2).padStart(7)} final=$${b.finalEquity.toFixed(2)} ann=${b.annualizedReturnPct.toFixed(2)}% stdev=${b.dailyHedgedPnlStdevPct.toFixed(3)}%/d maxDD=${b.maxDrawdownPct.toFixed(2)}% worstDay=${b.worstDayPct.toFixed(2)}%`,
-      );
-    }
-    console.log("Mode: Constant onchain deltaShare:");
-    for (const b of constantBands) {
-      expect(Number.isFinite(b.finalEquity)).toBe(true);
-      expect(Number.isFinite(b.annualizedReturnPct)).toBe(true);
-      const label = Number.isFinite(b.band)
-        ? `${(b.band * 100).toFixed(0)}%`
-        : "Inf";
-      console.log(
-        `  band=${label.padEnd(4)} rebal=${String(b.rebalances).padStart(3)} cost=$${b.totalCostUsd.toFixed(2).padStart(6)} funding=$${b.fundingUsd.toFixed(2).padStart(7)} final=$${b.finalEquity.toFixed(2)} ann=${b.annualizedReturnPct.toFixed(2)}% stdev=${b.dailyHedgedPnlStdevPct.toFixed(3)}%/d maxDD=${b.maxDrawdownPct.toFixed(2)}% worstDay=${b.worstDayPct.toFixed(2)}%`,
-      );
-    }
+
+    const bestStr = (s: "SOL" | "ETH" | "BTC") =>
+      `${bestFunding[s]!.fundingAprPct.toFixed(2)}% (${bestFunding[s]!.market})`;
+    console.log(
+      `\n=== Rebalance-Band Backtest ($10,000 JLP, ${backtestDays.length} days; funding assumed constant at the verified-venue OI-weighted consensus: SOL=${fundingAprPct.SOL.toFixed(2)}%, ETH=${fundingAprPct.ETH.toFixed(2)}%, BTC=${fundingAprPct.BTC.toFixed(2)}%; best single venue today would be SOL=${bestStr("SOL")}, ETH=${bestStr("ETH")}, BTC=${bestStr("BTC")}) ===`,
+    );
+    const printBands = (title: string, rows: typeof rollingBands): void => {
+      console.log(title);
+      for (const b of rows) {
+        expect(Number.isFinite(b.finalEquity)).toBe(true);
+        expect(Number.isFinite(b.annualizedReturnPct)).toBe(true);
+        expect(
+          b.annualizedReturnExFundingPct + b.fundingContributionPct,
+        ).toBeCloseTo(b.annualizedReturnPct, 9);
+        const label = Number.isFinite(b.band)
+          ? `${(b.band * 100).toFixed(0)}%`
+          : "Inf";
+        console.log(
+          `  band=${label.padEnd(4)} rebal=${String(b.rebalances).padStart(3)} cost=$${b.totalCostUsd.toFixed(2).padStart(6)} funding=$${b.fundingUsd.toFixed(2).padStart(7)} final=$${b.finalEquity.toFixed(2)} ann=${b.annualizedReturnPct.toFixed(2)}% exFunding=${b.annualizedReturnExFundingPct.toFixed(2)}% fundingContrib=${b.fundingContributionPct.toFixed(2)}pp stdev=${b.dailyHedgedPnlStdevPct.toFixed(3)}%/d maxDD=${b.maxDrawdownPct.toFixed(2)}% worstDay=${b.worstDayPct.toFixed(2)}%`,
+        );
+      }
+    };
+    printBands("Mode: Rolling 90d OLS betas (no look-ahead):", rollingBands);
+    printBands("Mode: Constant onchain deltaShare:", constantBands);
 
     // Smoke-check shockScenarios on the real mainnet snapshot
     const scenariosAll = shockScenarios(

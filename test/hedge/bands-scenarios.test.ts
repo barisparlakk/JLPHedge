@@ -1,0 +1,312 @@
+import { describe, expect, it } from "vitest";
+import { runBandBacktest } from "../../src/lib/hedge/bands";
+import { shockScenarios } from "../../src/lib/hedge/scenarios";
+import type { Custody, Pool } from "../../src/lib/jupiter/layout";
+
+describe("runBandBacktest (hand-computed 2-day toy path)", () => {
+  it("matches exact hand-computed PnL, drift trigger, rebalance cost, and equity over 2 days", () => {
+    // Hand computation:
+    //   Initial positionUsd = $10,000, constantTargetBetas = { SOL: 0.5, ETH: 0, BTC: 0 }
+    //   fundingAprPct = { SOL: 36.5, ETH: 0, BTC: 0 } => daily funding rate = 36.5% / 365 = 0.1% = 0.001
+    //   takerFeeBps = 5, slippageBps = 5 => costRate = 10 bps = 0.001
+    //
+    //   Day 0 setup:
+    //     jlpValue = $10,000, equity = $10,000, short_SOL = 0.5 * $10,000 = $5,000
+    //
+    //   Day 1: rJlp = +0.05 (+5%), rSol = +0.20 (+20%)
+    //     jlpPnl     = 10,000 * 0.05 = +$500.00
+    //     jlpValue   = 10,000 * 1.05 = $10,500.00
+    //     shortPnl   = -5,000 * 0.20 = -$1,000.00
+    //     funding_1  = 5,000 * 0.001 = +$5.00
+    //     short_SOL  = 5,000 * 1.20 = $6,000.00 (marked before rebalance)
+    //     target_SOL = 0.5 * 10,500 = $5,250.00
+    //     drift_SOL  = |6,000 - 5,250| / 10,500 = 750 / 10,500 = 0.0714285714... (7.1429%)
+    //
+    //     Case A (band = 0.05): 7.1429% > 5% => REBALANCE!
+    //       tradedNotional = $750.00 => cost_1 = 750 * 0.001 = $0.75
+    //       short_SOL resets to $5,250.00
+    //       day1Pnl = 500 - 1,000 + 5 - 0.75 = -$495.75
+    //       equity_1 = 10,000 - 495.75 = $9,504.25 (dailyReturn = -4.9575%)
+    //
+    //     Case B (band = Infinity): NO rebalance
+    //       cost_1 = $0, short_SOL stays $6,000.00
+    //       day1Pnl = 500 - 1,000 + 5 = -$495.00
+    //       equity_1 = $9,505.00 (dailyReturn = -4.95%)
+    //
+    //   Day 2: rJlp = -0.02 (-2%), rSol = -0.10 (-10%)
+    //     jlpPnl   = 10,500 * (-0.02) = -$210.00
+    //     jlpValue = 10,500 * 0.98 = $10,290.00
+    //     target_SOL = 0.5 * 10,290 = $5,145.00
+    //
+    //     Case A (band = 0.05): starts day 2 with short_SOL = $5,250
+    //       shortPnl  = -5,250 * (-0.10) = +$525.00
+    //       funding_2 = 5,250 * 0.001 = +$5.25
+    //       short_SOL = 5,250 * 0.90 = $4,725.00
+    //       drift_SOL = |4,725 - 5,145| / 10,290 = 420 / 10,290 = 0.0408163... (4.08% <= 5% => NO rebalance)
+    //       day2Pnl   = -210 + 525 + 5.25 = +$320.25
+    //       equity_2  = 9,504.25 + 320.25 = $9,824.50
+    //       totalFunding = 5.00 + 5.25 = $10.25, totalCost = $0.75, rebalances = 1
+    //       maxDrawdownPct = (10,000 - 9,504.25) / 10,000 * 100 = 4.9575%
+    //       worstDayPct = -4.9575%
+    //
+    //     Case B (band = Infinity): starts day 2 with short_SOL = $6,000
+    //       shortPnl  = -6,000 * (-0.10) = +$600.00
+    //       funding_2 = 6,000 * 0.001 = +$6.00
+    //       day2Pnl   = -210 + 600 + 6.00 = +$396.00
+    //       equity_2  = 9,505.00 + 396.00 = $9,901.00
+    //       totalFunding = $11.00, totalCost = $0, rebalances = 0
+    const results = runBandBacktest(
+      [
+        { date: "2026-01-01", rJlp: 0.05, rSol: 0.2, rEth: 0, rBtc: 0 },
+        { date: "2026-01-02", rJlp: -0.02, rSol: -0.1, rEth: 0, rBtc: 0 },
+      ],
+      {
+        positionUsd: 10_000,
+        constantTargetBetas: { SOL: 0.5, ETH: 0, BTC: 0 },
+        fundingAprPct: { SOL: 36.5, ETH: 0, BTC: 0 },
+        takerFeeBps: 5,
+        slippageBps: 5,
+        bands: [0.05, Infinity],
+      },
+    );
+
+    expect(results).toHaveLength(2);
+    const band5 = results[0]!;
+    expect(band5.fundingAssumption).toBe("assumed constant");
+    expect(band5.rebalances).toBe(1);
+    expect(band5.totalCostUsd).toBeCloseTo(0.75, 9);
+    expect(band5.fundingUsd).toBeCloseTo(10.25, 9);
+    expect(band5.finalEquity).toBeCloseTo(9_824.5, 9);
+    expect(band5.maxDrawdownPct).toBeCloseTo(4.9575, 9);
+    expect(band5.worstDayPct).toBeCloseTo(-4.9575, 9);
+    expect(band5.equityCurve).toHaveLength(2);
+    expect(band5.equityCurve[0]!.rebalanced).toBe(true);
+    expect(band5.equityCurve[1]!.rebalanced).toBe(false);
+
+    const bandInf = results[1]!;
+    expect(bandInf.rebalances).toBe(0);
+    expect(bandInf.totalCostUsd).toBe(0);
+    expect(bandInf.fundingUsd).toBeCloseTo(11.0, 9);
+    expect(bandInf.finalEquity).toBeCloseTo(9_901.0, 9);
+    expect(bandInf.maxDrawdownPct).toBeCloseTo(4.95, 9);
+  });
+});
+
+function makeToyCustody(overrides: {
+  mint: string;
+  decimals: number;
+  isStable: boolean;
+  owned: bigint;
+  locked?: bigint;
+  guaranteedUsd?: bigint;
+  globalShortSizes?: bigint;
+  globalShortAveragePrices?: bigint;
+}): Custody {
+  return {
+    pool: "5BUwFW4nRbftYTDMbgxykoFWqWHPzahFSNAaaaJtVKsq",
+    mint: overrides.mint,
+    tokenAccount: "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+    decimals: overrides.decimals,
+    isStable: overrides.isStable,
+    oracle: {
+      oracleAccount: "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+      oracleType: "Pyth",
+      buffer: 0n,
+      maxPriceAgeSec: 60,
+    },
+    pricing: {
+      tradeImpactFeeScalar: 0n,
+      buffer: 0n,
+      swapSpread: 0n,
+      maxLeverage: 0n,
+      maxGlobalLongSizes: 0n,
+      maxGlobalShortSizes: 0n,
+    },
+    permissions: {
+      allowSwap: true,
+      allowAddLiquidity: true,
+      allowRemoveLiquidity: true,
+      allowIncreasePosition: true,
+      allowDecreasePosition: true,
+      allowCollateralWithdrawal: true,
+      allowLiquidatePosition: true,
+    },
+    targetRatioBps: 0n,
+    assets: {
+      feesReserves: 0n,
+      owned: overrides.owned,
+      locked: overrides.locked ?? 0n,
+      guaranteedUsd: overrides.guaranteedUsd ?? 0n,
+      globalShortSizes: overrides.globalShortSizes ?? 0n,
+      globalShortAveragePrices: overrides.globalShortAveragePrices ?? 0n,
+    },
+    fundingRateState: {
+      cumulativeInterestRate: 0n,
+      lastUpdate: 1_700_000_000n,
+      hourlyFundingDbps: 0n,
+    },
+    bump: 255,
+    tokenAccountBump: 255,
+    increasePositionBps: 0n,
+    decreasePositionBps: 0n,
+    maxPositionSizeUsd: 0n,
+    dovesOracle: "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+    jumpRateState: {
+      minRateBps: 0n,
+      maxRateBps: 10_000n,
+      targetRateBps: 800n,
+      targetUtilizationRate: 800_000_000n,
+    },
+    dovesAgOracle: "7xS2gz2bTp3fwCC7knJvUWTEU9Tycczu6VhJYKgi1wdz",
+    priceImpactBuffer: {
+      openInterest: new Array<bigint>(60).fill(0n),
+      lastUpdated: 0n,
+      feeFactor: 0n,
+      exponent: 1,
+      deltaImbalanceThresholdDecimal: 0n,
+      maxFeeBps: 0n,
+    },
+    borrowLendParameters: {
+      borrowsLimitInBps: 0n,
+      maintainanceMarginBps: 0n,
+      protocolFeeBps: 0n,
+      liquidationMargin: 0n,
+      liquidationFeeBps: 0n,
+    },
+    borrowsFundingRateState: {
+      cumulativeInterestRate: 0n,
+      lastUpdate: 1_700_000_000n,
+      hourlyFundingDbps: 0n,
+    },
+    debt: 0n,
+    borrowLendInterestsAccured: 0n,
+    borrowLimitInTokenAmount: 0n,
+    minInterestFeeBps: 0n,
+    minInterestFeeGracePeriodSeconds: 0n,
+    stakedAmount: 0n,
+    __bytesRead: 1068,
+    __bytesTotal: 1068,
+  };
+}
+
+function makeToyPool(): Pool {
+  return {
+    name: "JLP",
+    custodies: [],
+    aumUsd: 141_000_000_000n,
+    limit: { maxAumUsd: 0n, tokenWeightageBufferBps: 0n, buffer: 0n },
+    fees: {
+      swapMultiplier: 0n,
+      stableSwapMultiplier: 0n,
+      addRemoveLiquidityBps: 0n,
+      swapBps: 0n,
+      taxBps: 0n,
+      stableSwapBps: 0n,
+      stableSwapTaxBps: 0n,
+      liquidationRewardBps: 0n,
+      protocolShareBps: 0n,
+    },
+    poolApr: { lastUpdated: 0n, feeAprBps: 3000n, realizedFeeUsd: 0n },
+    maxRequestExecutionSec: 0n,
+    bump: 255,
+    lpTokenBump: 255,
+    inceptionTime: 0n,
+    parameterUpdateOracle: { prefix: 0, key: new Uint8Array(32) },
+    aumUsdUpdatedAt: 0n,
+    __bytesRead: 0,
+    __bytesTotal: 0,
+  };
+}
+
+describe("shockScenarios (single SOL custody toy from aum.test.ts)", () => {
+  it("matches exact onchain AUM shocks, static-hedge cancellation, and zero-floor convexity", () => {
+    // Same SOL custody values as test/jupiter/aum.test.ts:
+    //   owned = 1,000 SOL, locked = 300 SOL, guaranteedUsd = $20,000,
+    //   globalShortSizes = $50,000 at avgPrice = $200, base spot = $180.
+    //   Base AUM = $20,000 + 700 * $180 - $5,000 = $141,000
+    //   Base netDeltaTokens = 700 + ($50,000 / $200) = 950 SOL ($171,000 delta)
+    //   JLP supply = 100,000 JLP => Base NAV = $1.41
+    //
+    //   Shock = -20%: spot = $180 * 0.8 = $144
+    //     unencumbered = 700 * $144 = $100,800
+    //     short trader profit = $50,000 * ($200 - $144) / $200 = $14,000
+    //     shocked AUM = $20,000 + $100,800 - $14,000 = $106,800 (change = -$34,200 = -24.255319%)
+    //     static hedge PnL = -950 * ($144 - $180) = +$34,200 (+24.255319%)
+    //     net hedged PnL = 0.00% (exact cancellation when OI is fixed and custody AUM > 0!)
+    //     newNetDeltaUsd = 950 * $144 = $136,800; notionalChangeUsd = -$34,200
+    //
+    //   Shock = +20%: spot = $180 * 1.2 = $216
+    //     unencumbered = 700 * $216 = $151,200
+    //     short trader loss (pool gains) = $50,000 * ($216 - $200) / $200 = +$4,000
+    //     shocked AUM = $20,000 + $151,200 + $4,000 = $175,200 (change = +$34,200 = +24.255319%)
+    //     static hedge PnL = -950 * ($216 - $180) = -$34,200 (-24.255319%)
+    //     net hedged PnL = 0.00%
+    const solMint = "So11111111111111111111111111111111111111112";
+    const sol = makeToyCustody({
+      mint: solMint,
+      decimals: 9,
+      isStable: false,
+      owned: 1_000_000_000_000n,
+      locked: 300_000_000_000n,
+      guaranteedUsd: 20_000_000_000n,
+      globalShortSizes: 50_000_000_000n,
+      globalShortAveragePrices: 200_000_000n,
+    });
+    const pool = makeToyPool();
+    const supplyRaw = 100_000_000_000n; // 100,000 JLP (6 decimals)
+
+    const rows = shockScenarios(
+      pool,
+      [sol],
+      supplyRaw,
+      { [solMint]: 180 },
+      [-0.2, 0.2],
+      { corr: "all" },
+    );
+
+    const down20 = rows[0]!;
+    expect(down20.baseAumUsd).toBeCloseTo(141_000, 6);
+    expect(down20.shockedAumUsd).toBeCloseTo(106_800, 6);
+    expect(down20.navChangePct).toBeCloseTo((-34_200 / 141_000) * 100, 4);
+    expect(down20.staticHedgePnlPct).toBeCloseTo((34_200 / 141_000) * 100, 4);
+    expect(down20.netHedgedPnlPct).toBeCloseTo(0, 4);
+    expect(down20.assets[0]!.newNetDeltaUsd).toBeCloseTo(136_800, 6);
+    expect(down20.assets[0]!.notionalChangeUsd).toBeCloseTo(-34_200, 6);
+    expect(down20.assets[0]!.rehedgeUsd).toBeCloseTo(0, 6);
+    expect(down20.assumptions.length).toBeGreaterThanOrEqual(3);
+
+    const up20 = rows[1]!;
+    expect(up20.shockedAumUsd).toBeCloseTo(175_200, 6);
+    expect(up20.navChangePct).toBeCloseTo((34_200 / 141_000) * 100, 4);
+    expect(up20.staticHedgePnlPct).toBeCloseTo((-34_200 / 141_000) * 100, 4);
+    expect(up20.netHedgedPnlPct).toBeCloseTo(0, 4);
+  });
+
+  it("handles corr='solOnly' by leaving ETH price unchanged", () => {
+    const solMint = "So11111111111111111111111111111111111111112";
+    const ethMint = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
+    const sol = makeToyCustody({
+      mint: solMint,
+      decimals: 9,
+      isStable: false,
+      owned: 1_000_000_000_000n,
+    });
+    const eth = makeToyCustody({
+      mint: ethMint,
+      decimals: 8,
+      isStable: false,
+      owned: 10_000_000_000n, // 100 ETH
+    });
+    const rows = shockScenarios(
+      makeToyPool(),
+      [sol, eth],
+      100_000_000_000n,
+      { [solMint]: 100, [ethMint]: 2_000 },
+      [-0.2],
+      { corr: "solOnly" },
+    );
+    const r = rows[0]!;
+    expect(r.assets.find((a) => a.symbol === "SOL")!.shockedPriceUsd).toBeCloseTo(80, 9);
+    expect(r.assets.find((a) => a.symbol === "ETH")!.shockedPriceUsd).toBeCloseTo(2_000, 9);
+  });
+});

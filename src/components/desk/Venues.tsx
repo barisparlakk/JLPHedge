@@ -4,13 +4,13 @@ import { useId, useMemo, useState } from "react";
 import type { AssetSymbol, DeskInputs, DeskModel, VenueRow } from "../../lib/desk";
 import { COINGECKO_HREF } from "./context";
 import { How } from "./How";
-import { intervalLabel, money, moneyCompact, percent, percentSigned } from "./fmt";
+import { intervalLabel, moneyCompact, percent, percentSigned } from "./fmt";
 import shared from "./shared.module.css";
 import { Tabs } from "./Tabs";
 import styles from "./Venues.module.css";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
-const COLLAPSED = 8;
+const COLLAPSED = 6;
 
 export function Venues({
   model,
@@ -49,13 +49,20 @@ export function Venues({
   const chosen = inputs.venueByAsset[asset];
 
   return (
-    <section className={shared.section} aria-labelledby={`${uid}-h`}>
-      <h2 id={`${uid}-h`} className={shared.h2}>
-        Where to short
-      </h2>
+    <section id="venues" className={shared.card} aria-labelledby={`${uid}-h`}>
+      <div className={shared.cardHead}>
+        <h2 id={`${uid}-h`} className={shared.h2}>
+          Where to short
+        </h2>
+        <span className={styles.attrTop}>
+          <a href={attribution.href} target="_blank" rel="noreferrer">
+            {attribution.text}
+          </a>
+        </span>
+      </div>
       <p className={shared.lede}>
-        Funding paid to shorts on each venue, from CoinGecko's perpetual tickers. Pick a row to use
-        that venue for the ticket.
+        Perpetual funding paid to shorts on each venue. Select a row to route that asset's short leg
+        in your hedge ticket.
       </p>
 
       {!model.meta.available.derivatives || failed ? (
@@ -78,12 +85,29 @@ export function Venues({
           }}
           tabs={ASSETS.map((a) => ({ id: a, label: a }))}
         >
-          <p className={styles.consensus}>
-            Consensus {asset} funding across venues with enough open interest:{" "}
-            <strong>{percentSigned(consensus.value)} a year</strong>{" "}
-            <How figure={consensus} label={`${asset} consensus funding`} />
-            {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
-          </p>
+          <div className={styles.consensusBar}>
+            <p className={styles.consensus}>
+              Consensus {asset} funding:{" "}
+              <strong className={consensus.value >= 0 ? shared.pos : shared.neg}>
+                {percentSigned(consensus.value)} a year
+              </strong>{" "}
+              <How figure={consensus} label={`${asset} consensus funding`} />
+              {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
+            </p>
+            {chosen && (
+              <button
+                type="button"
+                className={shared.linkButton}
+                onClick={() => {
+                  const next = { ...inputs.venueByAsset };
+                  delete next[asset];
+                  onChange({ venueByAsset: next });
+                }}
+              >
+                Reset to best venue
+              </button>
+            )}
+          </div>
 
           <div className={shared.tableWrap} role="radiogroup" aria-label={`${asset} venue`}>
             <table className={`${shared.table} ${shared.stack}`}>
@@ -93,7 +117,7 @@ export function Venues({
               <thead>
                 <tr>
                   <th scope="col">Market</th>
-                  <th scope="col">Funding per interval</th>
+                  <th scope="col">Rate</th>
                   <th scope="col">Interval</th>
                   <th scope="col">Funding APR</th>
                   <th scope="col">Basis</th>
@@ -104,6 +128,7 @@ export function Venues({
               <tbody>
                 {visible.map((r) => {
                   const rid = `${uid}-${asset}-${r.market}`;
+                  const fundingPositive = r.fundingAprPct >= 0;
                   return (
                     <tr key={r.market + r.symbol} data-selected={r.isSelected}>
                       <td data-primary="true">
@@ -122,22 +147,29 @@ export function Venues({
                           <span className={styles.dot} aria-hidden="true" />
                           <span className={styles.name}>
                             {r.market}
-                            {r.isSolanaNative && <span className={shared.tag}>Solana</span>}
-                            {r.isBest && <span className={shared.tag}>Best</span>}
+                            {r.isSolanaNative && (
+                              <span className={`${shared.tag} ${shared.tagSolana}`}>Solana</span>
+                            )}
+                            {r.isBest && (
+                              <span className={`${shared.tag} ${shared.tagBest}`}>Best</span>
+                            )}
                           </span>
                         </label>
                       </td>
-                      <td data-label="Funding per interval" className={shared.num}>
+                      <td data-label="Rate" className={shared.num}>
                         {percent(r.fundingRatePct, 4)}
                       </td>
-                      <td data-label="Interval">
+                      <td data-label="Interval" className={styles.intervalCell}>
                         {intervalLabel({
                           hours: r.intervalHours,
                           verified: r.intervalVerified,
                           assumed: r.intervalAssumed,
                         })}
                       </td>
-                      <td data-label="Funding APR" className={shared.num}>
+                      <td
+                        data-label="Funding APR"
+                        className={`${shared.num} ${fundingPositive ? shared.pos : shared.neg}`}
+                      >
                         {percentSigned(r.fundingAprPct, 1)}
                       </td>
                       <td data-label="Basis" className={shared.num}>
@@ -146,7 +178,10 @@ export function Venues({
                       <td data-label="Open interest" className={shared.num}>
                         {moneyCompact(r.openInterestUsd)}
                       </td>
-                      <td data-label="Net yield if used" className={shared.num}>
+                      <td
+                        data-label="Net yield if used"
+                        className={`${shared.num} ${styles.netCell}`}
+                      >
                         {percent(r.netApyIfUsedPct, 1)}
                       </td>
                     </tr>
@@ -166,31 +201,12 @@ export function Venues({
                 {showAll ? "Show fewer venues" : `Show all ${rows.length} venues`}
               </button>
             )}
-            {chosen && (
-              <button
-                type="button"
-                className={shared.linkButton}
-                onClick={() => {
-                  const next = { ...inputs.venueByAsset };
-                  delete next[asset];
-                  onChange({ venueByAsset: next });
-                }}
-              >
-                Go back to the best venue
-              </button>
-            )}
           </div>
           <p className={shared.note}>
             Net yield if used is the whole-position yield on capital with this venue standing in for{" "}
             {asset} and the other legs unchanged. Basis is the perpetual's premium to spot. Funding
             intervals marked "standard, not checked" are the usual 8 hours; the venue did not
             confirm them.
-          </p>
-          <p className={shared.attribution}>
-            <a href={attribution.href} target="_blank" rel="noreferrer">
-              {attribution.text}
-            </a>
-            . Net yield is calculated by JLPHedge.
           </p>
         </Tabs>
       )}

@@ -1,59 +1,71 @@
-/* Primitives reused across the desk: sections, controls, tables, notes. */
+/* Shared DeFi desk primitives: dark cards, buttons, inputs, segmented controls, and trading tables. */
 
 .section {
   min-width: 0;
+  scroll-margin-top: 76px;
+}
+
+.card {
+  min-width: 0;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 1.375rem;
+  scroll-margin-top: 76px;
+}
+
+@media (max-width: 699px) {
+  .card {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .h2 {
-  position: relative;
-  padding-top: 0.875rem;
   font-size: var(--step-2);
-  line-height: 1.2;
+  line-height: 1.25;
   font-weight: 700;
-  letter-spacing: -0.012em;
-  margin-bottom: 0.625rem;
-}
-
-/* The section marker: a thick block in the colour of what the section is about. */
-.h2::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 2.75rem;
-  height: 0.375rem;
-  background: var(--mark, var(--exposure));
-}
-
-/* Two-tone marker for the balance: exposure beside hedge. */
-.h2[data-mark="both"]::before {
-  width: 1.375rem;
-  box-shadow: 1.375rem 0 0 var(--hedge);
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }
 
 .h3 {
   font-size: var(--step-1);
-  line-height: 1.25;
+  line-height: 1.3;
   font-weight: 650;
-  margin-bottom: 0.375rem;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  margin-bottom: 0.5rem;
 }
 
 .lede {
   color: var(--ink-2);
-  max-width: 62ch;
-  margin-bottom: var(--gap);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  max-width: 68ch;
+  margin-bottom: 1rem;
 }
 
 .note {
-  color: var(--ink-2);
+  color: var(--ink-3);
   font-size: var(--step--1);
-  max-width: 68ch;
+  line-height: 1.5;
+  max-width: 72ch;
   margin-top: 0.75rem;
 }
 
 .attribution {
   color: var(--ink-3);
-  font-size: var(--step--1);
+  font-size: var(--step--2);
   margin-top: 0.75rem;
 }
 
@@ -62,27 +74,34 @@
 }
 
 .error {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
   padding: 0.875rem 1rem;
+  border: 1px solid var(--bad-border);
   border-left: 3px solid var(--bad);
-  background: var(--paper-2);
+  border-radius: var(--radius);
+  background: var(--bad-soft);
   color: var(--ink);
+  font-size: var(--step--1);
 }
 
 .error strong {
   color: var(--bad);
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .warnings {
   display: grid;
-  gap: 0.375rem;
-  margin-bottom: var(--gap);
-  padding: 0.75rem 1rem;
-  border-left: 3px solid var(--residual);
-  background: var(--paper-2);
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--exposure-border);
+  border-left: 3px solid var(--exposure);
+  border-radius: var(--radius);
+  background: var(--exposure-soft);
   font-size: var(--step--1);
 }
 
@@ -93,67 +112,83 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.4rem;
   min-height: var(--tap);
   padding: 0 1rem;
   border-radius: var(--radius);
-  font-weight: 600;
+  font-weight: 700;
+  font-size: var(--step--1);
   cursor: pointer;
   text-align: center;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
 }
 
 .button {
-  border: 1px solid var(--hedge);
-  background: var(--hedge);
-  color: var(--hedge-on);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(1.06);
 }
 
 .buttonQuiet {
-  border: 1px solid var(--edge);
-  background: transparent;
+  border: 1px solid var(--rule);
+  background: var(--field);
   color: var(--ink);
+  font-weight: 600;
+}
+
+.buttonQuiet:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--edge);
 }
 
 .button:disabled,
 .buttonQuiet:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-.button:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.buttonQuiet:hover:not(:disabled) {
-  background: var(--paper-2);
-}
-
 .linkButton {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--tap);
-  padding: 0;
+  padding: 0 0.25rem;
   border: 0;
   background: none;
   color: var(--hedge);
+  font-size: var(--step--1);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  cursor: pointer;
 }
 
 /* Fields -------------------------------------------------------------- */
 
 .field {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.3125rem;
   min-width: 0;
 }
 
 .label {
   font-weight: 600;
   font-size: var(--step--1);
+  color: var(--ink-2);
 }
 
 .hint {
   color: var(--ink-3);
-  font-size: var(--step--1);
+  font-size: var(--step--2);
+  line-height: 1.45;
 }
 
 .input {
@@ -161,33 +196,52 @@
   min-height: var(--tap);
   padding: 0 0.75rem;
   background: var(--field);
-  border: 1px solid var(--edge);
+  color: var(--ink);
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  transition: border-color 140ms ease;
+}
+
+.input:hover {
+  border-color: var(--edge);
+}
+
+.input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 .input::placeholder {
   color: var(--ink-3);
 }
 
-/* Segmented radio group -------------------------------------------------- */
+/* Segmented pill track ------------------------------------------------ */
 
 .segmented {
-  max-width: 34rem;
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0;
-  border: 0;
-  padding: 0;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
   margin: 0;
   min-width: 0;
 }
 
 .segmented legend {
-  padding: 0;
-  margin-bottom: 0.375rem;
-  font-weight: 600;
-  font-size: var(--step--1);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .segment {
@@ -209,28 +263,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--tap);
-  padding: 0 0.875rem;
-  border: 1px solid var(--edge);
-  margin-left: -1px;
-  background: transparent;
-  font-weight: 560;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 7px;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-3);
   text-align: center;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.segment:first-child span {
-  margin-left: 0;
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.segment:last-child span {
-  border-radius: 0 var(--radius) var(--radius) 0;
+.segment:hover span {
+  color: var(--ink);
 }
 
 .segment input:checked + span {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: var(--surface-hover);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 
 .segment input:focus-visible + span {
@@ -239,13 +290,17 @@
 }
 
 .segment input:disabled + span {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
-/* Tables -------------------------------------------------------------- */
+/* Dense DeFi trading tables ------------------------------------------- */
 
 .tableWrap {
   width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--field);
 }
 
 .table {
@@ -256,42 +311,59 @@
 
 .table caption {
   text-align: left;
-  padding-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
   color: var(--ink-2);
+}
+
+.table thead tr {
+  background: var(--paper);
 }
 
 .table th,
 .table td {
   padding: 0.625rem 0.75rem;
   text-align: right;
-  vertical-align: baseline;
+  vertical-align: middle;
   border-bottom: 1px solid var(--rule);
 }
 
 .table th {
   font-weight: 600;
-  color: var(--ink-2);
-  vertical-align: bottom;
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.table tbody tr:hover {
+  background: var(--surface-hover);
 }
 
 .table th:first-child,
 .table td:first-child {
   text-align: left;
-  padding-left: 0;
+  padding-left: 0.875rem;
 }
 
 .table th:last-child,
 .table td:last-child {
-  padding-right: 0;
+  padding-right: 0.875rem;
 }
 
 .table tbody tr[data-selected="true"] {
-  background: var(--paper-2);
+  background: var(--accent-soft);
 }
 
 .table tbody tr[data-selected="true"] td:first-child {
-  box-shadow: inset 3px 0 0 var(--hedge);
-  padding-left: 0.75rem;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .table td[data-align="left"] {
@@ -303,24 +375,55 @@
   white-space: nowrap;
 }
 
+.pos {
+  color: var(--fees-ink);
+  font-weight: 600;
+}
+
 .neg {
   color: var(--bad);
+  font-weight: 600;
+}
+
+.warn {
+  color: var(--exposure-ink);
+  font-weight: 600;
 }
 
 .tag {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   margin-left: 0.375rem;
-  padding: 0 0.375rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  font-size: 0.75rem;
-  line-height: 1.4;
+  padding: 0.125rem 0.45rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.3;
   color: var(--ink-2);
   white-space: nowrap;
 }
 
-/* Stacked rows on narrow screens: each table row becomes a block with labelled values. */
+.tagSolana {
+  border-color: var(--hedge-border);
+  background: var(--hedge-soft);
+  color: var(--hedge);
+}
+
+.tagBest {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Stacked rows on narrow screens (<= 699px) for zero horizontal overflow. */
 @media (max-width: 699px) {
+  .tableWrap {
+    overflow-x: visible;
+    border-radius: var(--radius);
+  }
+
   .stack,
   .stack tbody,
   .stack tr,
@@ -340,14 +443,17 @@
   .stack tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.375rem 1rem;
-    padding: 0.75rem 0;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem;
     border-bottom: 1px solid var(--rule);
   }
 
+  .stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
   .stack tr[data-selected="true"] {
-    padding-left: 0.75rem;
-    box-shadow: inset 3px 0 0 var(--hedge);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .stack td,
@@ -355,7 +461,7 @@
   .stack td:last-child {
     display: grid;
     align-content: start;
-    gap: 0.0625rem;
+    gap: 0.125rem;
     width: auto;
     min-width: 0;
     padding: 0;
@@ -371,6 +477,8 @@
   .stack td::before {
     content: attr(data-label);
     color: var(--ink-3);
+    font-size: var(--step--2);
+    font-weight: 500;
   }
 
   .stack td[data-primary="true"],
@@ -383,7 +491,8 @@
   }
 
   .stack td[data-primary="true"] {
-    font-weight: 600;
+    font-weight: 700;
+    color: var(--ink);
   }
 }
 

@@ -1,18 +1,61 @@
-.orders {
+.embedded {
   min-width: 0;
-  --mark: var(--hedge);
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.standalone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.embeddedTitle {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.marginBadge {
+  font-size: var(--step--2);
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  border: 1px dashed var(--rule);
+  background: var(--field);
+  color: var(--ink-3);
+  font-size: var(--step--1);
 }
 
 .list {
-  display: grid;
-  gap: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--field);
+  overflow: hidden;
 }
 
-/* Each order carries a bar in its asset's short tint, so the line points back at the band. */
 .order {
-  padding: 0.375rem 0 0.5rem 1rem;
-  border-left: 0.5rem solid var(--tint, var(--hedge));
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6875rem 0.75rem;
   border-bottom: 1px solid var(--rule);
+  border-left: 3px solid var(--tint, var(--hedge));
 }
 
 .order:last-child {
@@ -29,43 +72,74 @@
   --tint: var(--sh-btc);
 }
 
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .line {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.5rem;
-  line-height: 1;
+  gap: 0.35rem;
+  line-height: 1.2;
 }
 
 .verb {
-  font-size: var(--step-1);
-  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.4rem;
+  border-radius: 5px;
+  background: var(--bad-soft);
+  border: 1px solid var(--bad-border);
+  color: var(--bad);
+  font-size: 0.72rem;
+  font-weight: 750;
 }
 
 .size {
   font-family: var(--font-num);
-  font-weight: 600;
-  font-size: clamp(2.5rem, 4.4vw, 3.25rem);
-  line-height: 0.95;
-  letter-spacing: -0.01em;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .symbol {
-  font-size: var(--step-2);
-  font-weight: 700;
+  font-size: var(--step-0);
+  font-weight: 750;
+  color: var(--ink);
 }
 
 .venue {
-  font-size: var(--step-1);
-  color: var(--ink-2);
+  font-size: var(--step--2);
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
-.small {
+.metaRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.125rem 1.25rem;
-  margin-top: 0.25rem;
-  font-size: var(--step--1);
-  color: var(--ink-2);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.625rem;
+  font-size: var(--step--2);
+  color: var(--ink-3);
+}
+
+.notional {
+  color: var(--ink-3);
+}
+
+.fundPos {
+  color: var(--fees-ink);
+  font-weight: 650;
+}
+
+.fundNeg {
+  color: var(--bad);
+  font-weight: 650;
 }

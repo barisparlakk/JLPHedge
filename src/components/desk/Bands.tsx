@@ -15,32 +15,47 @@ function bandName(b: number | null): string {
   return b === null ? "Never rebalance" : `${percent(b * 100, 0)} band`;
 }
 
-function Curve({
+function CurveCard({
   curve,
+  row,
   yMin,
   yMax,
   selected,
+  selectable,
+  onPick,
 }: {
   curve: DeskModel["bands"]["curves"][number];
+  row: DeskModel["bands"]["rows"][number] | undefined;
   yMin: number;
   yMax: number;
   selected: boolean;
+  selectable: boolean;
+  onPick: () => void;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>(160);
   const W = Math.max(120, width);
-  const H = 84;
+  const H = 76;
   const pts = curve.points;
-  const x = (i: number) => 2 + (i / Math.max(1, pts.length - 1)) * (W - 4);
-  const y = (v: number) => 6 + (1 - (v - yMin) / (yMax - yMin || 1)) * (H - 14);
+  const x = (i: number) => 4 + (i / Math.max(1, pts.length - 1)) * (W - 8);
+  const y = (v: number) => 8 + (1 - (v - yMin) / (yMax - yMin || 1)) * (H - 16);
   const d = pts
     .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.equity).toFixed(1)}`)
     .join(" ");
   const first = pts[0]?.equity ?? 0;
   const last = pts[pts.length - 1]?.equity ?? 0;
+
   return (
-    <figure className={styles.curve} data-selected={selected}>
-      <figcaption className={styles.curveTitle}>{bandName(curve.bandPct)}</figcaption>
-      <div ref={ref}>
+    <div
+      className={styles.curveCard}
+      data-selected={selected}
+      data-selectable={selectable}
+      onClick={selectable ? onPick : undefined}
+    >
+      <div className={styles.curveTop}>
+        <span className={styles.curveTitle}>{bandName(curve.bandPct)}</span>
+        {selected ? <span className={styles.activeTag}>Active</span> : null}
+      </div>
+      <div ref={ref} className={styles.curveWell}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           width={W}
@@ -49,18 +64,25 @@ function Curve({
           role="img"
           aria-label={`${bandName(curve.bandPct)} equity from ${money(first)} to ${money(last)}`}
         >
-          <line x1={2} x2={W - 2} y1={y(first)} y2={y(first)} className={styles.start} />
+          <line x1={4} x2={W - 4} y1={y(first)} y2={y(first)} className={styles.start} />
           <path d={d} className={selected ? styles.lineSel : styles.line} />
           <circle
             cx={x(pts.length - 1)}
             cy={y(last)}
-            r={4}
+            r={3.5}
             className={selected ? styles.dotSel : styles.dot}
           />
         </svg>
       </div>
-      <p className={styles.curveEnd}>Ends at {money(last)}</p>
-    </figure>
+      <div className={styles.curveFoot}>
+        <span className={styles.curveEnd}>{money(last)}</span>
+        {row ? (
+          <span className={row.annualizedReturnPct >= 0 ? styles.curveRetPos : styles.curveRetNeg}>
+            {percentSigned(row.annualizedReturnPct, 1)}/yr
+          </span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -98,14 +120,17 @@ export function Bands({
     .join(", ");
 
   return (
-    <section className={shared.section} aria-labelledby={`${uid}-h`}>
-      <h2 id={`${uid}-h`} className={shared.h2}>
-        Rebalance bands
-      </h2>
+    <section id="bands" className={shared.card} aria-labelledby={`${uid}-h`}>
+      <div className={shared.cardHead}>
+        <h2 id={`${uid}-h`} className={shared.h2}>
+          Rebalance bands
+        </h2>
+        <span className={styles.daysBadge}>{plain(b.params.days, 0)}d replay</span>
+      </div>
       <p className={shared.lede}>
-        A band is how far the hedge may drift from its target, as a share of the position, before it
-        is traded back. Tighter bands track better and cost more. This replays each band over{" "}
-        {plain(b.params.days, 0)} days of daily prices.
+        How far the hedge may drift before trading back to target. Tighter bands hold tighter delta
+        and pay slightly more execution cost. Selecting a band updates the rebalance drag in your
+        yield breakdown.
       </p>
 
       {!model.meta.available.history || failed || !hasRows ? (
@@ -120,6 +145,28 @@ export function Bands({
         </div>
       ) : (
         <>
+          <div className={styles.curves}>
+            {b.curves.map((c) => {
+              const row = b.rows.find((r) => r.bandPct === c.bandPct);
+              const canPick = c.bandPct !== null && SELECTABLE.has(c.bandPct);
+              const selected = c.bandPct !== null && Math.abs(c.bandPct - inputs.bandPct) < 1e-9;
+              return (
+                <CurveCard
+                  key={String(c.bandPct)}
+                  curve={c}
+                  row={row}
+                  yMin={domain.lo}
+                  yMax={domain.hi}
+                  selected={selected}
+                  selectable={canPick}
+                  onPick={() => {
+                    if (c.bandPct !== null) onChange({ bandPct: c.bandPct });
+                  }}
+                />
+              );
+            })}
+          </div>
+
           <div className={shared.tableWrap} role="radiogroup" aria-label="Rebalance band">
             <table className={`${shared.table} ${shared.stack}`}>
               <caption className={shared.srOnly}>Backtest of each rebalance band</caption>
@@ -129,9 +176,9 @@ export function Bands({
                   <th scope="col">Rebalances</th>
                   <th scope="col">Cost</th>
                   <th scope="col">Return a year</th>
-                  <th scope="col">Return before funding</th>
-                  <th scope="col">Daily tracking error</th>
-                  <th scope="col">Worst drawdown</th>
+                  <th scope="col">Ex-funding</th>
+                  <th scope="col">Daily tracking</th>
+                  <th scope="col">Max drawdown</th>
                 </tr>
               </thead>
               <tbody>
@@ -154,7 +201,7 @@ export function Bands({
                             <span className={styles.bandName}>{bandName(r.bandPct)}</span>
                           </label>
                         ) : (
-                          <span className={styles.bandName}>{bandName(r.bandPct)}</span>
+                          <span className={styles.bandNameMuted}>{bandName(r.bandPct)}</span>
                         )}
                       </td>
                       <td data-label="Rebalances" className={shared.num}>
@@ -163,16 +210,19 @@ export function Bands({
                       <td data-label="Cost" className={shared.num}>
                         {money(r.costUsd)}
                       </td>
-                      <td data-label="Return a year" className={shared.num}>
+                      <td
+                        data-label="Return a year"
+                        className={`${shared.num} ${r.annualizedReturnPct >= 0 ? shared.pos : shared.neg}`}
+                      >
                         {percentSigned(r.annualizedReturnPct, 1)}
                       </td>
-                      <td data-label="Return before funding" className={shared.num}>
+                      <td data-label="Ex-funding" className={shared.num}>
                         {percentSigned(r.annualizedReturnExFundingPct, 1)}
                       </td>
-                      <td data-label="Daily tracking error" className={shared.num}>
+                      <td data-label="Daily tracking" className={shared.num}>
                         {percent(r.trackingErrorDailyPct, 2)}
                       </td>
-                      <td data-label="Worst drawdown" className={shared.num}>
+                      <td data-label="Max drawdown" className={`${shared.num} ${shared.neg}`}>
                         {percent(r.maxDrawdownPct, 1)}
                       </td>
                     </tr>
@@ -185,7 +235,7 @@ export function Bands({
           <p className={shared.note}>
             Funding is assumed constant in the backtest, held at the consensus rate for each asset:{" "}
             {funding} a year. Real funding moves, so read the return columns as a comparison between
-            bands, not a forecast. The selected band also sets the trading cost in your ticket.{" "}
+            bands, not a forecast.{" "}
             <How
               figure={formulaFigure(model, "band_backtest", [
                 "cg-market-chart",
@@ -194,22 +244,6 @@ export function Bands({
               ])}
               label="the band backtest"
             />
-          </p>
-
-          <div className={styles.curves}>
-            {b.curves.map((c) => (
-              <Curve
-                key={String(c.bandPct)}
-                curve={c}
-                yMin={domain.lo}
-                yMax={domain.hi}
-                selected={c.bandPct !== null && Math.abs(c.bandPct - inputs.bandPct) < 1e-9}
-              />
-            ))}
-          </div>
-          <p className={shared.note}>
-            Equity of the hedged position, same scale in every panel. The thin line marks where it
-            started.
           </p>
         </>
       )}

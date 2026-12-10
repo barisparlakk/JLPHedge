@@ -1,112 +1,240 @@
-.yieldGrid div,
-.breakdown div {
-  display: grid;
-  gap: 0.0625rem;
-}
-
-.yieldGrid dt,
-.breakdown dt {
-  color: var(--ink-3);
-  font-size: var(--step--1);
-}
-
-.yieldGrid dd,
-.breakdown dd {
-  margin: 0;
-  font-weight: 560;
-}
-
-.yield {
-  padding-top: 0.25rem;
-}
-
-.yieldGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.yieldGrid .big {
-  font-size: var(--step-3);
-  font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-.breakdown {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.5rem 1rem;
-  font-size: var(--step--1);
-}
-
+/* Right-hand CTA & devnet details */
 .signMain {
-  display: grid;
-  gap: 0.375rem;
-  justify-items: start;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
 .signButton {
-  min-width: 11rem;
+  width: 100%;
+  min-height: 3rem;
+  font-size: var(--step-0);
+  font-weight: 750;
+  border-radius: var(--radius);
 }
 
-.resultRow {
-  flex: 1 1 100%;
+.signNote {
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+
+.detailBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .result {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
 }
 
 .hash {
-  font-size: var(--step--1);
+  font-size: var(--step--2);
+  color: var(--ink);
   overflow-wrap: anywhere;
   word-break: break-all;
-  letter-spacing: 0.01em;
 }
 
 .good {
-  font-weight: 650;
-  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .bad {
+  font-size: var(--step--1);
   color: var(--bad);
-  font-weight: 560;
+  font-weight: 600;
 }
 
 .devnet {
-  flex: 0 0 auto;
-}
-
-.devnet[open] {
-  flex: 1 1 100%;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.375rem;
 }
 
 .devnetSummary {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  min-height: var(--tap);
+  min-height: 2.25rem;
+  font-size: var(--step--2);
   font-weight: 600;
+  color: var(--ink-2);
   cursor: pointer;
-  text-decoration: underline dotted;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.22em;
+  list-style: none;
+}
+
+.devnetSummary::-webkit-details-marker {
+  display: none;
+}
+
+.devnetSummary:hover {
+  color: var(--ink);
 }
 
 .devnetBody {
-  display: grid;
-  gap: 0.625rem;
-  justify-items: start;
-  max-width: 44rem;
-  padding-block: 0.25rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.375rem;
 }
 
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Left-hand Card 2: Net yield financial ledger */
+.capNote {
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 699px) {
+  .summaryStrip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.summaryTile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.summaryAccent {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.tileLabel {
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.tileVal,
+.tileValAccent,
+.tileValMuted {
+  font-size: 1.375rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tileVal {
+  color: var(--ink);
+}
+
+.tileValAccent {
+  color: var(--accent);
+}
+
+.tileValMuted {
+  color: var(--ink-2);
+}
+
+.ledger {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--field);
+  overflow: hidden;
+}
+
+.ledgerRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.6875rem 0.875rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledgerRow:last-child {
+  border-bottom: 0;
+}
+
+.ledgerKey {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.ledgerPct,
+.ledgerUsd {
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.ledgerPos {
+  text-align: right;
+  font-weight: 650;
+  color: var(--fees-ink);
+  white-space: nowrap;
+}
+
+.ledgerNeg {
+  text-align: right;
+  font-weight: 650;
+  color: var(--bad);
+  white-space: nowrap;
+}
+
+.ledgerMuted {
+  text-align: right;
+  font-size: var(--step--2);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.ledgerTotal {
+  background: var(--surface-hover);
+}
+
+.ledgerTotalKey {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ledgerTotalVal {
+  text-align: right;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .ledgerRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .colPct {
+    display: none;
+  }
 }

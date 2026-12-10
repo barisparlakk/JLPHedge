@@ -1,0 +1,26 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1875rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: var(--field);
+  color: var(--ink-3);
+  font-size: var(--step--2);
+  font-weight: 600;
+}
+
+.shockDown {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.shockUp {
+  color: var(--fees-ink);
+  font-weight: 700;
+}
+
+.rehedge {
+  color: var(--ink-3);
+  font-size: var(--step--2);
+}

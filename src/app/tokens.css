@@ -1,145 +1,138 @@
 /*
- * Design tokens for the JLPHedge desk.
- * Light is a cool mineral page with slate ink. Dark is re-derived from the same hues
- * (deep slate-teal ground, lifted ochre, ultramarine and plum), not an inversion.
- * Every text pair below is checked by test/ui/contrast.test.ts, which parses this file.
+ * Design tokens for the JLPHedge Solana DeFi Risk & Hedge Desk.
+ * Default (:root) is dark-native obsidian-navy with Jupiter Lime, Electric Cyan,
+ * Warm Amber, and Coral Rose semantic signals.
+ * An optional high-contrast light override is provided under :root[data-theme="light"].
+ * Every text and graphic pair below is verified by test/ui/contrast.test.ts.
  */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --paper: #e7ecea;
-  --paper-2: #dae2df;
-  --field: #f4f7f6;
-  --ink: #1c2833;
-  --ink-2: #3a4953;
-  --ink-3: #4c5b65;
-  --rule: #c3ccc9;
-  --edge: #6b7b83;
+  --paper: #0b0f17;
+  --paper-2: #121923;
+  --surface-hover: #1a2433;
+  --field: #0d131d;
+  --rule: #223042;
+  --edge: #627894;
 
-  --exposure: #a86a12;
-  --exposure-ink: #77470a;
-  --hedge: #2740c8;
-  --hedge-on: #ffffff;
-  --residual: #8a2f5b;
-  --fees: #008a7c;
-  --fees-ink: #00605a;
-  --naive: #4c5b65;
+  --ink: #f1f5f9;
+  --ink-2: #c2cfdf;
+  --ink-3: #8f9fb5;
 
-  --focus: #2740c8;
-  --bad: #8a2f5b;
-  --badge-bg: #1c2833;
-  --badge-ink: #e7ecea;
+  --accent: #c7f284;
+  --accent-on: #0b0f17;
+  --fees: #c7f284;
+  --fees-ink: #c7f284;
 
-  /* Balance band tints. Each segment keeps its own on-colour so the in-bar label passes AA. */
-  --exp-sol: #8f5409;
-  --exp-sol-on: #ffffff;
-  --exp-eth: #c98a2a;
-  --exp-eth-on: #1c2833;
-  --exp-btc: #e0b05a;
-  --exp-btc-on: #1c2833;
-  --sh-sol: #2740c8;
-  --sh-sol-on: #ffffff;
-  --sh-eth: #7d93f0;
-  --sh-eth-on: #1c2833;
-  --sh-btc: #b4c1f6;
-  --sh-btc-on: #1c2833;
+  --hedge: #38bdf8;
+  --hedge-on: #0b0f17;
+  --exposure: #f59e0b;
+  --exposure-ink: #fbbf24;
+  --residual: #fb7185;
+  --bad: #fb7185;
+  --naive: #94a3b8;
 
-  --font-sans: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
-  /* Numerals only: big figures and order sizes. Never running text. */
-  --font-num: var(--font-display), "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --focus: #c7f284;
+  --badge-bg: #182232;
+  --badge-ink: #f1f5f9;
+
+  /* Mirrored balance band asset fills and guaranteed-AA on-fill inks. */
+  --exp-sol: #f59e0b;
+  --exp-sol-on: #0b0f17;
+  --exp-eth: #d97706;
+  --exp-eth-on: #0b0f17;
+  --exp-btc: #92400e;
+  --exp-btc-on: #f8fafc;
+
+  --sh-sol: #38bdf8;
+  --sh-sol-on: #0b0f17;
+  --sh-eth: #2dd4bf;
+  --sh-eth-on: #0b0f17;
+  --sh-btc: #0369a1;
+  --sh-btc-on: #f8fafc;
+
+  /* Subtle semantic surface tints for dark cards and pills. */
+  --accent-soft: rgba(199, 242, 132, 0.11);
+  --accent-border: rgba(199, 242, 132, 0.34);
+  --hedge-soft: rgba(56, 189, 248, 0.12);
+  --hedge-border: rgba(56, 189, 248, 0.34);
+  --exposure-soft: rgba(245, 158, 11, 0.12);
+  --exposure-border: rgba(245, 158, 11, 0.34);
+  --bad-soft: rgba(251, 113, 133, 0.13);
+  --bad-border: rgba(251, 113, 133, 0.36);
+
+  --font-sans: var(--font-grotesk), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-num: var(--font-sans);
+
+  --step--2: 0.75rem;
   --step--1: 0.8125rem;
   --step-0: 0.9375rem;
-  --step-1: 1.125rem;
-  --step-2: 1.375rem;
-  --step-3: 1.75rem;
+  --step-1: 1.0625rem;
+  --step-2: 1.25rem;
+  --step-3: 1.625rem;
   --step-4: 2.25rem;
 
   --gap: 1rem;
-  --gap-lg: 2rem;
-  --gap-xl: 3.5rem;
+  --gap-lg: 1.25rem;
+  --gap-xl: 1.5rem;
   --tap: 2.75rem;
-  --radius: 3px;
-  --draw: 400ms;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --draw: 380ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
+:root[data-theme="light"] {
+  color-scheme: light;
 
-    --paper: #121a1f;
-    --paper-2: #1b262d;
-    --field: #202d35;
-    --ink: #e3ebee;
-    --ink-2: #b9c6cd;
-    --ink-3: #9aa9b2;
-    --rule: #2f3d45;
-    --edge: #70838d;
+  --paper: #f2f5f9;
+  --paper-2: #ffffff;
+  --surface-hover: #e7edf5;
+  --field: #f7f9fc;
+  --rule: #d0dae6;
+  --edge: #64748b;
 
-    --exposure: #d08a2e;
-    --exposure-ink: #e6ac5f;
-    --hedge: #8196ff;
-    --hedge-on: #0d1330;
-    --residual: #d8709f;
-    --fees: #2fb5a0;
-    --fees-ink: #5ccfbb;
-    --naive: #9aa9b2;
+  --ink: #0f172a;
+  --ink-2: #334155;
+  --ink-3: #475569;
 
-    --focus: #a9b8ff;
-    --bad: #ee9ac0;
-    --badge-bg: #e3ebee;
-    --badge-ink: #121a1f;
+  --accent: #3f6212;
+  --accent-on: #ffffff;
+  --fees: #15803d;
+  --fees-ink: #166534;
 
-  --exp-sol: #e0a247;
-  --exp-sol-on: #121a1f;
-  --exp-eth: #b97c25;
-  --exp-eth-on: #121a1f;
-  --exp-btc: #8a5a16;
-  --exp-btc-on: #e3ebee;
-  --sh-sol: #a3b2ff;
-  --sh-sol-on: #121a1f;
-  --sh-eth: #7184f0;
-  --sh-eth-on: #121a1f;
-  --sh-btc: #3a4cb8;
-  --sh-btc-on: #e3ebee;
-  }
-}
+  --hedge: #0369a1;
+  --hedge-on: #ffffff;
+  --exposure: #b45309;
+  --exposure-ink: #92400e;
+  --residual: #be123c;
+  --bad: #be123c;
+  --naive: #475569;
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
+  --focus: #0369a1;
+  --badge-bg: #0f172a;
+  --badge-ink: #f8fafc;
 
-  --paper: #121a1f;
-  --paper-2: #1b262d;
-  --field: #202d35;
-  --ink: #e3ebee;
-  --ink-2: #b9c6cd;
-  --ink-3: #9aa9b2;
-  --rule: #2f3d45;
-  --edge: #70838d;
+  --exp-sol: #b45309;
+  --exp-sol-on: #ffffff;
+  --exp-eth: #d97706;
+  --exp-eth-on: #0f172a;
+  --exp-btc: #f59e0b;
+  --exp-btc-on: #0f172a;
 
-  --exposure: #d08a2e;
-  --exposure-ink: #e6ac5f;
-  --hedge: #8196ff;
-  --hedge-on: #0d1330;
-  --residual: #d8709f;
-  --fees: #2fb5a0;
-  --fees-ink: #5ccfbb;
-  --naive: #9aa9b2;
+  --sh-sol: #0369a1;
+  --sh-sol-on: #ffffff;
+  --sh-eth: #0d9488;
+  --sh-eth-on: #ffffff;
+  --sh-btc: #38bdf8;
+  --sh-btc-on: #0f172a;
 
-  --focus: #a9b8ff;
-  --bad: #ee9ac0;
-  --badge-bg: #e3ebee;
-  --badge-ink: #121a1f;
-
-  --exp-sol: #e0a247;
-  --exp-sol-on: #121a1f;
-  --exp-eth: #b97c25;
-  --exp-eth-on: #121a1f;
-  --exp-btc: #8a5a16;
-  --exp-btc-on: #e3ebee;
-  --sh-sol: #a3b2ff;
-  --sh-sol-on: #121a1f;
-  --sh-eth: #7184f0;
-  --sh-eth-on: #121a1f;
-  --sh-btc: #3a4cb8;
-  --sh-btc-on: #e3ebee;
+  --accent-soft: rgba(63, 98, 18, 0.09);
+  --accent-border: rgba(63, 98, 18, 0.3);
+  --hedge-soft: rgba(3, 105, 161, 0.09);
+  --hedge-border: rgba(3, 105, 161, 0.3);
+  --exposure-soft: rgba(180, 83, 9, 0.09);
+  --exposure-border: rgba(180, 83, 9, 0.3);
+  --bad-soft: rgba(190, 18, 60, 0.09);
+  --bad-border: rgba(190, 18, 60, 0.3);
 }

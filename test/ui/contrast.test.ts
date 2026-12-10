@@ -29,12 +29,11 @@ function blockAfter(marker: string): string {
   throw new Error("unbalanced braces");
 }
 
-const light = declarations(blockAfter(":root {"));
-const darkMedia = declarations(blockAfter(':root:not([data-theme="light"])'));
-const darkStamp = declarations(blockAfter(':root[data-theme="dark"]'));
+const dark = declarations(blockAfter(":root {"));
+const lightOverride = declarations(blockAfter(':root[data-theme="light"]'));
 const themes: Array<[string, Theme]> = [
-  ["light", light],
-  ["dark", { ...light, ...darkMedia }],
+  ["dark", dark],
+  ["light", { ...dark, ...lightOverride }],
 ];
 
 function channel(v: number): number {
@@ -65,6 +64,10 @@ const TEXT_PAIRS: Array<[fg: string, bg: string, min: number]> = [
   ["ink-3", "paper", 4.5],
   ["ink-3", "paper-2", 4.5],
   ["ink-3", "field", 4.5],
+  ["accent", "paper", 4.5],
+  ["accent", "paper-2", 4.5],
+  ["accent", "field", 4.5],
+  ["accent-on", "accent", 4.5],
   ["exposure-ink", "paper", 4.5],
   ["exposure-ink", "paper-2", 4.5],
   ["exposure-ink", "field", 4.5],
@@ -91,10 +94,12 @@ const TEXT_PAIRS: Array<[fg: string, bg: string, min: number]> = [
 /** Non-text marks and control boundaries need 3:1 against the surface they sit on. */
 const GRAPHIC_PAIRS: Array<[fg: string, bg: string, min: number]> = [
   ["edge", "paper", 3],
+  ["edge", "paper-2", 3],
   ["edge", "field", 3],
   ["focus", "paper", 3],
   ["focus", "paper-2", 3],
   ["focus", "field", 3],
+  ["accent", "paper", 3],
   ["exposure", "paper", 3],
   ["hedge", "paper", 3],
   ["residual", "paper", 3],
@@ -125,13 +130,9 @@ describe("token contrast", () => {
     });
   }
 
-  it("keeps the dark stamp identical to the dark media block", () => {
-    expect(darkStamp).toEqual(darkMedia);
-  });
-
-  it("re-derives every colour token for dark instead of inheriting the light value", () => {
-    for (const key of Object.keys(light)) {
-      expect(darkMedia[key], `--${key} is missing from the dark theme`).toBeTruthy();
+  it("re-derives every colour token for light instead of inheriting the dark value", () => {
+    for (const key of Object.keys(dark)) {
+      expect(lightOverride[key], `--${key} is missing from the light theme`).toBeTruthy();
     }
   });
 });

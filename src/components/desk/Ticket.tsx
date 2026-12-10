@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import type { DeskInputs, DeskModel } from "../../lib/desk";
 import { useDevnetMemo, useSignPolicy, type HedgePolicy } from "../../lib/solana-client";
 import { Num } from "./How";
-import { money, percent } from "./fmt";
+import { money, moneySigned, percent } from "./fmt";
 import shared from "./shared.module.css";
 import styles from "./Ticket.module.css";
 
@@ -61,7 +61,7 @@ export function useSigner(model: DeskModel, inputs: DeskInputs) {
   if (noLegs) blocked = "Choose at least one asset to hedge.";
   else if (missingVenue) blocked = "No venue data loaded, so the legs have no venue to sign.";
   else if (inputs.jlpAmount <= 0) blocked = "Enter a JLP amount above zero.";
-  else if (!connected) blocked = "Connect a wallet above to sign.";
+  else if (!connected) blocked = "Switch to Wallet tab to connect and sign.";
 
   return {
     model,
@@ -80,7 +80,7 @@ export function useSigner(model: DeskModel, inputs: DeskInputs) {
   };
 }
 
-/** The action itself: one button with what signing does and why it may be blocked. */
+/** Primary full-width Jupiter Lime CTA for signing the active hedge policy. */
 export function SignButton({ s }: { s: Signer }) {
   const { sign, memo, model, inputs } = s;
   return (
@@ -101,31 +101,31 @@ export function SignButton({ s }: { s: Signer }) {
             ? "Verifying signature"
             : "Sign this policy"}
       </button>
-      <p className={shared.hint} id={s.noteId}>
+      <p className={styles.signNote} id={s.noteId}>
         Signing is free and moves no funds.
+        {s.blocked ? ` ${s.blocked}` : ""}
         <span className={shared.srOnly}>
           {" "}
           It proves you chose these legs, at this size, at this slot.
         </span>
       </p>
-      {s.blocked && <p className={shared.hint}>{s.blocked}</p>}
     </div>
   );
 }
 
-/** What signing produced, and the optional devnet memo. */
+/** What signing produced, and the optional devnet memo flow. */
 export function SignDetail({ s }: { s: Signer }) {
   const { sign, memo, publicKey, connected } = s;
   const signed = sign.status === "done" && Boolean(sign.valid) && Boolean(sign.hash);
   return (
-    <>
+    <div className={styles.detailBox}>
       {sign.status === "error" && sign.error && (
         <p className={styles.bad} role="alert">
           {sign.error}.
         </p>
       )}
       {sign.status === "done" && sign.hash && (
-        <div className={`${styles.result} ${styles.resultRow}`} role="status">
+        <div className={styles.result} role="status">
           <p className={sign.valid ? styles.good : styles.bad}>
             {sign.valid ? "Signature verified" : "Signature did not verify"}
           </p>
@@ -135,11 +135,11 @@ export function SignDetail({ s }: { s: Signer }) {
       )}
 
       <details className={styles.devnet} key={signed ? "signed" : "unsigned"} open={signed}>
-        <summary className={styles.devnetSummary}>Write to devnet</summary>
+        <summary className={styles.devnetSummary}>Write to devnet memo</summary>
         <div className={styles.devnetBody}>
           <p className={shared.hint}>
-            Stores the hash in a memo on Solana devnet so anyone can check it later. It costs a
-            fraction of a cent in devnet SOL, which has no value.
+            Stores the policy hash in an SPL Memo on Solana devnet so anyone can verify it later.
+            Costs a fraction of a cent in devnet SOL.
           </p>
           <div className={styles.buttons}>
             <button
@@ -186,13 +186,13 @@ export function SignDetail({ s }: { s: Signer }) {
             <p className={styles.good} role="status">
               Written to devnet.{" "}
               <a href={memo.explorerUrl} target="_blank" rel="noreferrer">
-                View the transaction on Solana Explorer
+                View on Solana Explorer
               </a>
             </p>
           )}
         </div>
       </details>
-    </>
+    </div>
   );
 }
 
@@ -207,82 +207,118 @@ export function SignPolicy({ model, inputs }: { model: DeskModel; inputs: DeskIn
   );
 }
 
-/** The year, line by line: what the headline yield is made of. */
-export function Ticket({ model }: { model: DeskModel; inputs?: DeskInputs }) {
+/** Card 2: Compact DeFi APY breakdown financial ledger. */
+export function Ticket({ model, inputs }: { model: DeskModel; inputs?: DeskInputs }) {
   const apy = model.apy;
   const headingId = useId();
   const delta = apy.netApyOnCapitalPct.value - apy.unhedgedApyPct.value;
+  const leverage = inputs?.leverage ?? 3;
+  const posUsd = model.position.positionUsd.value || 1;
+  const fundingPct = (apy.fundingUsd.value / posUsd) * 100;
+  const costPct = (apy.tradingCostUsd.value / posUsd) * 100;
 
   return (
-    <section className={shared.section} aria-labelledby={headingId}>
-      <h2 id={headingId} className={shared.h2}>
-        Net yield, line by line
-      </h2>
-
-      <div className={styles.yield}>
-        <dl className={styles.yieldGrid}>
-          <div>
-            <dt>On capital, margin included</dt>
-            <dd className={styles.big}>
-              <Num
-                figure={apy.netApyOnCapitalPct}
-                text={percent(apy.netApyOnCapitalPct.value, 1)}
-                label="net yield on capital"
-              />
-            </dd>
-          </div>
-          <div>
-            <dt>On the JLP position alone</dt>
-            <dd className={styles.big}>
-              <Num
-                figure={apy.netApyOnPositionPct}
-                text={percent(apy.netApyOnPositionPct.value, 1)}
-                label="net yield on position"
-              />
-            </dd>
-          </div>
-          <div>
-            <dt>Unhedged, for comparison</dt>
-            <dd className={styles.big}>{percent(apy.unhedgedApyPct.value, 1)}</dd>
-          </div>
-        </dl>
-        <dl className={styles.breakdown}>
-          <div>
-            <dt>JLP fees, per year</dt>
-            <dd>
-              <Num figure={apy.jlpYieldUsd} text={money(apy.jlpYieldUsd.value)} label="JLP yield" />
-            </dd>
-          </div>
-          <div>
-            <dt>Funding, per year</dt>
-            <dd>
-              <Num figure={apy.fundingUsd} text={money(apy.fundingUsd.value)} label="funding" />
-            </dd>
-          </div>
-          <div>
-            <dt>Trading costs, per year</dt>
-            <dd>
-              <Num
-                figure={apy.tradingCostUsd}
-                text={money(-apy.tradingCostUsd.value)}
-                label="trading cost"
-              />
-            </dd>
-          </div>
-          <div>
-            <dt>Net, per year</dt>
-            <dd>
-              <Num figure={apy.netUsd} text={money(apy.netUsd.value)} label="net return" />
-            </dd>
-          </div>
-        </dl>
-        <p className={shared.note}>
-          {delta >= 0
-            ? `The hedge adds ${percent(delta, 1)} a year on capital compared with holding JLP unhedged, `
-            : `The hedge costs ${percent(-delta, 1)} a year on capital compared with holding JLP unhedged, `}
-          and removes the price risk. Funding is today's rate; it changes.
-        </p>
+    <section className={shared.card} aria-labelledby={headingId}>
+      <div className={shared.cardHead}>
+        <h2 id={headingId} className={shared.h2}>
+          Net yield, line by line
+        </h2>
+        <span className={styles.capNote}>
+          {money(apy.capitalUsd.value)} deployed ({money(model.position.positionUsd.value)} JLP +{" "}
+          {money(apy.marginUsd.value)} margin at {leverage}x)
+        </span>
       </div>
+
+      <div className={styles.summaryStrip}>
+        <div className={`${styles.summaryTile} ${styles.summaryAccent}`}>
+          <span className={styles.tileLabel}>On capital, margin included</span>
+          <span className={styles.tileValAccent}>
+            <Num
+              figure={apy.netApyOnCapitalPct}
+              text={percent(apy.netApyOnCapitalPct.value, 1)}
+              label="net yield on capital"
+            />
+          </span>
+        </div>
+        <div className={styles.summaryTile}>
+          <span className={styles.tileLabel}>On JLP position alone</span>
+          <span className={styles.tileVal}>
+            <Num
+              figure={apy.netApyOnPositionPct}
+              text={percent(apy.netApyOnPositionPct.value, 1)}
+              label="net yield on position"
+            />
+          </span>
+        </div>
+        <div className={styles.summaryTile}>
+          <span className={styles.tileLabel}>Unhedged JLP baseline</span>
+          <span className={styles.tileValMuted}>{percent(apy.unhedgedApyPct.value, 1)}</span>
+        </div>
+      </div>
+
+      <div className={styles.ledger}>
+        <div className={styles.ledgerRow}>
+          <span className={styles.ledgerKey}>Gross JLP fee yield, per year</span>
+          <span className={`${styles.ledgerPct} ${styles.colPct}`}>
+            {percent(apy.unhedgedApyPct.value, 1)}
+          </span>
+          <span className={styles.ledgerUsd}>
+            <Num figure={apy.jlpYieldUsd} text={money(apy.jlpYieldUsd.value)} label="JLP yield" />
+          </span>
+        </div>
+        <div className={styles.ledgerRow}>
+          <span className={styles.ledgerKey}>Weighted short funding, per year</span>
+          <span
+            className={`${apy.fundingUsd.value >= 0 ? styles.ledgerPos : styles.ledgerNeg} ${styles.colPct}`}
+          >
+            {apy.fundingUsd.value >= 0 ? `+${percent(fundingPct, 1)}` : percent(fundingPct, 1)}
+          </span>
+          <span className={apy.fundingUsd.value >= 0 ? styles.ledgerPos : styles.ledgerNeg}>
+            <Num
+              figure={apy.fundingUsd}
+              text={moneySigned(apy.fundingUsd.value)}
+              label="funding"
+            />
+          </span>
+        </div>
+        <div className={styles.ledgerRow}>
+          <span className={styles.ledgerKey}>Rebalance and execution drag, per year</span>
+          <span className={`${styles.ledgerNeg} ${styles.colPct}`}>−{percent(costPct, 2)}</span>
+          <span className={styles.ledgerNeg}>
+            <Num
+              figure={apy.tradingCostUsd}
+              text={money(-apy.tradingCostUsd.value)}
+              label="trading cost"
+            />
+          </span>
+        </div>
+        <div className={styles.ledgerRow}>
+          <span className={styles.ledgerKey}>Capital efficiency at {leverage}x margin</span>
+          <span className={`${styles.ledgerMuted} ${styles.colPct}`}>
+            {percent((model.position.positionUsd.value / Math.max(1, apy.capitalUsd.value)) * 100, 1)}{" "}
+            in JLP
+          </span>
+          <span className={styles.ledgerMuted}>
+            {money(apy.marginUsd.value)} margin locked
+          </span>
+        </div>
+        <div className={`${styles.ledgerRow} ${styles.ledgerTotal}`}>
+          <span className={styles.ledgerTotalKey}>Net yield on capital, per year</span>
+          <span className={`${styles.ledgerTotalVal} ${styles.colPct}`}>
+            {percent(apy.netApyOnCapitalPct.value, 1)}
+          </span>
+          <span className={styles.ledgerTotalVal}>
+            <Num figure={apy.netUsd} text={money(apy.netUsd.value)} label="net return" />
+          </span>
+        </div>
+      </div>
+
+      <p className={shared.note}>
+        {delta >= 0
+          ? `The hedge adds ${percent(delta, 1)} a year on capital compared with holding JLP unhedged, `
+          : `The hedge costs ${percent(-delta, 1)} a year on capital compared with holding JLP unhedged, `}
+        and removes the price risk. Funding is today's rate; it changes.
+      </p>
     </section>
   );
 }

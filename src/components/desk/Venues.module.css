@@ -22,9 +22,22 @@
   margin-bottom: 0.75rem;
 }
 
-.consensus {
+.consensusMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.25rem;
+}
+
+.consensus,
+.marketOi {
   font-size: var(--step--1);
   color: var(--ink-2);
+}
+
+.marketOi strong {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .pick {

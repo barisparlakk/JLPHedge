@@ -856,3 +856,59 @@ describe("exit liquidity (Getting out)", () => {
     expect(zeroVol.exit!.candles).toEqual([]);
   });
 });
+
+describe("market-wide open interest (underlyings)", () => {
+  it("maps bitcoin, ethereum and solana open interest and 24h change from fixtures", () => {
+    expect(model.market.SOL).not.toBeNull();
+    expect(model.market.ETH).not.toBeNull();
+    expect(model.market.BTC).not.toBeNull();
+
+    expect(model.market.SOL!.openInterestUsd.value).toBeCloseTo(3_380_082_687.35, 2);
+    expect(model.market.SOL!.oiChange24hPct.value).toBeCloseTo(3.7851343230855727, 6);
+    expect(model.market.ETH!.openInterestUsd.value).toBeCloseTo(21_744_005_441.9, 2);
+    expect(model.market.ETH!.oiChange24hPct.value).toBeCloseTo(5.299648205334244, 6);
+    expect(model.market.BTC!.openInterestUsd.value).toBeCloseTo(37_812_724_113.45, 2);
+    expect(model.market.BTC!.oiChange24hPct.value).toBeCloseTo(3.3021411235114755, 6);
+
+    for (const asset of ["SOL", "ETH", "BTC"] as const) {
+      const entry = model.market[asset]!;
+      expect(entry.openInterestUsd.computedByUs).toBe(false);
+      expect(entry.openInterestUsd.formulaId).toBe("market_oi");
+      expect(entry.openInterestUsd.sourceIds).toEqual(["cg-derivatives"]);
+      expect(entry.oiChange24hPct.computedByUs).toBe(false);
+      expect(entry.oiChange24hPct.formulaId).toBe("market_oi");
+    }
+  });
+
+  it("returns null per asset when derivatives or underlyings are absent", () => {
+    const noDeriv = buildDeskModel({ ...payloads, derivatives: null }, DEFAULT_INPUTS, FIXTURE_NOW);
+    expect(noDeriv.market).toEqual({ SOL: null, ETH: null, BTC: null });
+
+    const { underlyings: _omit, ...withoutUnderlyings } = payloads.derivatives as Record<string, unknown>;
+    void _omit;
+    const noUnder = buildDeskModel(
+      { ...payloads, derivatives: withoutUnderlyings },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    expect(noUnder.market).toEqual({ SOL: null, ETH: null, BTC: null });
+
+    const partial = buildDeskModel(
+      {
+        ...payloads,
+        derivatives: {
+          ...withoutUnderlyings,
+          underlyings: [
+            { id: "solana", open_interest: 1_500_000_000, open_interest_change_percentage_24h: -2.4 },
+          ],
+        },
+      },
+      DEFAULT_INPUTS,
+      FIXTURE_NOW,
+    );
+    expect(partial.market.SOL!.openInterestUsd.value).toBe(1_500_000_000);
+    expect(partial.market.SOL!.oiChange24hPct.value).toBe(-2.4);
+    expect(partial.market.ETH).toBeNull();
+    expect(partial.market.BTC).toBeNull();
+  });
+});

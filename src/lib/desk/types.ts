@@ -175,6 +175,11 @@ export interface DeskExit {
   level: "small" | "noticeable" | "too_big";
 }
 
+export interface MarketOpenInterest {
+  openInterestUsd: Figure;
+  oiChange24hPct: Figure;
+}
+
 export interface DeskModel {
   meta: {
     mode: "live" | "fixture";
@@ -215,6 +220,7 @@ export interface DeskModel {
   ticket: TicketLine[];
   venues: Record<AssetSymbol, VenueRow[]>;
   consensusFundingAprPct: Record<AssetSymbol, Figure>;
+  market: Record<AssetSymbol, MarketOpenInterest | null>;
   apy: {
     jlpYieldUsd: Figure;
     fundingUsd: Figure;

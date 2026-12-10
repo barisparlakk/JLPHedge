@@ -524,6 +524,21 @@ export function buildDeskModel(
     ]),
   ) as Record<AssetSymbol, Figure>;
 
+  const market = Object.fromEntries(
+    ASSETS.map((asset) => {
+      const u = deriv?.parsed.underlyings[asset];
+      return [
+        asset,
+        u
+          ? {
+              openInterestUsd: fig(u.openInterestUsd, "usd", ["cg-derivatives"], false, "market_oi"),
+              oiChange24hPct: fig(u.oiChange24hPct, "pct", ["cg-derivatives"], false, "market_oi"),
+            }
+          : null,
+      ];
+    }),
+  ) as DeskModel["market"];
+
   // ---- APR used
   const aprOrder: AprSource[] = [inputs.aprSource, "trailing_30d", "jupiter_weekly"];
   let aprSourceUsed: AprSource = "jupiter_weekly";
@@ -858,6 +873,7 @@ export function buildDeskModel(
     ticket,
     venues,
     consensusFundingAprPct: consensusFigures,
+    market,
     apy,
     decomposition: decompositionSection,
     bands: {

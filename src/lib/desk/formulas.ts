@@ -148,6 +148,12 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
     explanation:
       "Open-interest-weighted mean over venues with a verified funding interval and at least $5M open interest. It stands in for long-run funding and does not chase the single highest venue.",
   },
+  market_oi: {
+    title: "Market-wide open interest",
+    expression: "openInterest = Σ openInterest_allVenues (USD); change24h% = 24h change",
+    explanation:
+      "Total perpetual open interest across all venues tracked by CoinGecko for this underlying asset. Its 24-hour change shows whether positioning is building or unwinding.",
+  },
   apy_jlp_yield: {
     title: "JLP yield",
     expression: "jlpYield = position × aprUsed / 100",

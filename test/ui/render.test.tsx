@@ -151,6 +151,21 @@ describe("desk sections render from the fixture model", () => {
     expect(html).toContain(model.decomposition.betaSum.agrees ? "These agree." : "do not agree");
   });
 
+  it("shows market-wide open interest beside consensus funding in Where to short", () => {
+    const model = build();
+    const html = renderAll(model, DEFAULT_INPUTS);
+    expect(html).toContain("Open interest, all venues:");
+    expect(html).toContain("$3.38B");
+    expect(html).toContain("+3.8%");
+    expect(html).toContain("in 24h");
+
+    const { underlyings: _omit, ...withoutUnderlyings } = payloads.derivatives as Record<string, unknown>;
+    void _omit;
+    const noOiHtml = renderAll(build({}, { derivatives: withoutUnderlyings }), DEFAULT_INPUTS);
+    expectClean(noOiHtml);
+    expect(noOiHtml).not.toContain("Open interest, all venues:");
+  });
+
   it("renders Getting out with 7-day DEX price vs today's NAV and top 5 pools", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);

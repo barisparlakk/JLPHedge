@@ -45,6 +45,7 @@ export function Venues({
   }, [rows, showAll]);
 
   const consensus = model.consensusFundingAprPct[asset];
+  const marketOi = model.market[asset];
   const hedged = inputs.hedgedAssets.includes(asset);
   const chosen = inputs.venueByAsset[asset];
 
@@ -86,14 +87,37 @@ export function Venues({
           tabs={ASSETS.map((a) => ({ id: a, label: a }))}
         >
           <div className={styles.consensusBar}>
-            <p className={styles.consensus}>
-              Consensus {asset} funding:{" "}
-              <strong className={consensus.value >= 0 ? shared.pos : shared.neg}>
-                {percentSigned(consensus.value)} a year
-              </strong>{" "}
-              <How figure={consensus} label={`${asset} consensus funding`} />
-              {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
-            </p>
+            <div className={styles.consensusMeta}>
+              <p className={styles.consensus}>
+                Consensus {asset} funding:{" "}
+                <strong className={consensus.value >= 0 ? shared.pos : shared.neg}>
+                  {percentSigned(consensus.value)} a year
+                </strong>{" "}
+                <How figure={consensus} label={`${asset} consensus funding`} />
+                {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
+              </p>
+              {marketOi && (
+                <p className={styles.marketOi}>
+                  Open interest, all venues:{" "}
+                  <strong className={shared.num}>
+                    {moneyCompact(marketOi.openInterestUsd.value)}
+                  </strong>{" "}
+                  (
+                  <span
+                    className={`${shared.num} ${
+                      marketOi.oiChange24hPct.value >= 0 ? shared.pos : shared.neg
+                    }`}
+                  >
+                    {percentSigned(marketOi.oiChange24hPct.value, 1)}
+                  </span>{" "}
+                  in 24h){" "}
+                  <How
+                    figure={marketOi.openInterestUsd}
+                    label={`${asset} market-wide open interest`}
+                  />
+                </p>
+              )}
+            </div>
             {chosen && (
               <button
                 type="button"

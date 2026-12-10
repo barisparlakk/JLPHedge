@@ -186,8 +186,20 @@ export function parsePool(value: unknown): ParsedPool {
 // derivatives
 // ---------------------------------------------------------------------------------------------
 
+const UNDERLYING_ID_TO_ASSET: Readonly<Record<string, "SOL" | "ETH" | "BTC">> = {
+  solana: "SOL",
+  ethereum: "ETH",
+  bitcoin: "BTC",
+};
+
+export interface ParsedUnderlyingOi {
+  openInterestUsd: number;
+  oiChange24hPct: number;
+}
+
 export interface ParsedDerivatives {
   tickers: CoinGeckoDerivativeTicker[];
+  underlyings: Partial<Record<"SOL" | "ETH" | "BTC", ParsedUnderlyingOi>>;
   sources: SourceMeta[];
   truncated: boolean;
 }
@@ -217,7 +229,24 @@ export function parseDerivatives(value: unknown): ParsedDerivatives | null {
       last_traded_at: asNum(rec.last_traded_at),
     });
   }
-  return { tickers, sources: parseSources(root.sources), truncated: root.truncated === true };
+  const underlyings: ParsedDerivatives["underlyings"] = {};
+  for (const item of asArr(root.underlyings) ?? []) {
+    const rec = asRec(item);
+    if (!rec) continue;
+    const id = asStr(rec.id)?.toLowerCase();
+    const asset = id ? UNDERLYING_ID_TO_ASSET[id] : undefined;
+    if (!asset) continue;
+    const openInterestUsd = asNum(rec.open_interest);
+    const oiChange24hPct = asNum(rec.open_interest_change_percentage_24h);
+    if (openInterestUsd === null || openInterestUsd < 0 || oiChange24hPct === null) continue;
+    underlyings[asset] = { openInterestUsd, oiChange24hPct };
+  }
+  return {
+    tickers,
+    underlyings,
+    sources: parseSources(root.sources),
+    truncated: root.truncated === true,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

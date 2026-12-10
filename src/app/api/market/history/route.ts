@@ -50,15 +50,20 @@ export async function GET(request: Request) {
       : toSec - Number(days) * SECONDS_PER_DAY;
 
   try {
-    const [jlpRes, solRes, ethRes, btcRes, feesRes] = await Promise.all([
+    const [jlpRes, solRes, ethRes, btcRes, feesRes, lpRes] = await Promise.all([
       getMarketChartRange(COINGECKO_JLP_COIN_ID, fromSec, toSec),
       getMarketChartRange("solana", fromSec, toSec),
       getMarketChartRange("ethereum", fromSec, toSec),
       getMarketChartRange("bitcoin", fromSec, toSec),
       getJupiterPerpsDaily("dailyFees"),
+      getJupiterPerpsDaily("dailySupplySideRevenue"),
     ]);
 
     const fees = feesRes.data.totalDataChart.filter(
+      ([ts]) => ts >= fromSec && ts <= toSec,
+    );
+    // The part of the fees that goes to JLP holders (DeFiLlama supply-side revenue).
+    const lpRevenue = lpRes.data.totalDataChart.filter(
       ([ts]) => ts >= fromSec && ts <= toSec,
     );
 
@@ -84,12 +89,14 @@ export async function GET(request: Request) {
           market_caps: btcRes.data.market_caps,
         },
         fees,
+        lpRevenue,
         sources: [
           jlpRes.source,
           solRes.source,
           ethRes.source,
           btcRes.source,
           feesRes.source,
+          lpRes.source,
         ],
         attribution: COINGECKO_ATTRIBUTION,
       },

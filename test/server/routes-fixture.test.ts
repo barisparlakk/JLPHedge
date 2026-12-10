@@ -114,6 +114,7 @@ describe("route handlers in FIXTURE_MODE=1", () => {
       eth: { prices: [number, number][]; market_caps: [number, number][] };
       btc: { prices: [number, number][]; market_caps: [number, number][] };
       fees: [number, number][];
+      lpRevenue: [number, number][];
       sources: unknown[];
       attribution: typeof COINGECKO_ATTRIBUTION;
     };
@@ -127,7 +128,8 @@ describe("route handlers in FIXTURE_MODE=1", () => {
     expect(body365.eth.prices.length).toBeGreaterThan(300);
     expect(body365.btc.prices.length).toBeGreaterThan(300);
     expect(body365.fees.length).toBeGreaterThan(300);
-    expect(body365.sources.length).toBe(5);
+    expect(body365.lpRevenue.length).toBeGreaterThan(300);
+    expect(body365.sources.length).toBe(6);
     expect(body365.attribution).toEqual(COINGECKO_ATTRIBUTION);
 
     const resAll = await getHistoryRoute(

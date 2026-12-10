@@ -72,11 +72,21 @@ describe("buildDeskModel from real fixtures", () => {
     expect(model.pool.apr.jupiter_weekly!.value).toBeCloseTo(32.1, 6);
     expect(model.pool.apr.jupiter_weekly!.computedByUs).toBe(false);
     expect(model.pool.onchainFeeAprPct.value).toBeCloseTo(32.1, 6);
-    // Same 30d window the hedge fixture test prints (23.90% there; AUM is priced slightly differently here)
-    expect(model.pool.apr.trailing_30d!.value).toBeGreaterThan(23.5);
-    expect(model.pool.apr.trailing_30d!.value).toBeLessThan(24.5);
-    expect(model.pool.apr.trailing_365d!.value).toBeGreaterThan(17);
-    expect(model.pool.apr.trailing_365d!.value).toBeLessThan(19);
+    // Daily-denominator fee APRs (`lpRevenue_t / jlpMarketCap_{t-1}` averaged over N days × 365):
+    // JLP's pool shrank over the year, so dividing each day by its own opening market cap lands below
+    // the old today's-AUM figure: ~30.22% (7d, next to Jupiter's 32.10%), ~20.83% (30d), and ~10.75% (365d),
+    // where trailing_365d matches the 365-day decomposition fee sum to floating-point precision.
+    expect(model.pool.apr.trailing_7d!.value).toBeGreaterThan(29.5);
+    expect(model.pool.apr.trailing_7d!.value).toBeLessThan(31.0);
+    expect(model.pool.apr.trailing_30d!.value).toBeGreaterThan(20.5);
+    expect(model.pool.apr.trailing_30d!.value).toBeLessThan(21.2);
+    expect(model.pool.apr.trailing_365d!.value).toBeGreaterThan(10.5);
+    expect(model.pool.apr.trailing_365d!.value).toBeLessThan(11.0);
+    expect(
+      Math.abs(model.pool.apr.trailing_365d!.value - model.decomposition.totals.feesPct.value),
+    ).toBeLessThan(1e-6);
+    expect(model.pool.apr.trailing_30d!.sourceIds).toEqual(["defillama-lp-revenue", "cg-market-chart"]);
+    expect(model.pool.apr.trailing_365d!.sourceIds).toEqual(["defillama-lp-revenue", "cg-market-chart"]);
     expect(model.meta.mode).toBe("fixture");
     expect(model.meta.slot).toBe(479722574);
     expect(model.meta.capturedAt).toBe("2026-12-10T07:53:22Z");

@@ -279,17 +279,42 @@ describe("alignDaily, decomposeReturns, realizedVsOnchain, feeYieldSummary", () 
     expect(cmp.perAsset.find((a) => a.symbol === "ETH")!.noisy).toBe(true);
     expect(cmp.perAsset.find((a) => a.symbol === "BTC")!.noisy).toBe(false);
 
-    // feeYieldSummary hand computation:
-    //   10 days with $100,000/day, poolAumUsd = $100,000,000
-    //   trailing7d: $700,000 over 7d -> $36,500,000/yr -> 36.50% APR
-    const revSeries = Array.from({ length: 10 }, () => ({
+    // feeYieldSummary hand computation on a 3-day return series (4 aligned points: day 0 opening mcap + 3 days)
+    // where the pool halves mid-series ($200M -> $100M):
+    //   Day 0 (opening): mcap = $200M (its revenue is not counted; it supplies day 1's opening mcap)
+    //   Day 1: rev = $200k, prev mcap = $200M -> feeYield = 200k / 200M = 0.0010 (0.10%/d)
+    //   Day 2: rev = $400k, prev mcap = $200M -> feeYield = 400k / 200M = 0.0020 (0.20%/d); pool halves to $100M at close
+    //   Day 3: rev = $300k, prev mcap = $100M -> feeYield = 300k / 100M = 0.0030 (0.30%/d)
+    //   3-day revenue = $200k + $400k + $300k = $900k; annualized = ($900k / 3) * 365 = $109,500,000
+    //   Mean daily fee yield = (0.0010 + 0.0020 + 0.0030) / 3 = 0.0020
+    //   APR = 0.0020 * 365 * 100 = 73.0%
+    //   (Dividing $109.5M by today's shrunken $100M pool would have overstated this as 109.5%.)
+    const halvingSeries = [
+      { lpRevenueUsd: 999_999, jlpMarketCap: 200_000_000 },
+      { lpRevenueUsd: 200_000, jlpMarketCap: 200_000_000 },
+      { lpRevenueUsd: 400_000, jlpMarketCap: 100_000_000 },
+      { lpRevenueUsd: 300_000, jlpMarketCap: 100_000_000 },
+    ];
+    const summary = feeYieldSummary(halvingSeries);
+    expect(summary.trailing7d.days).toBe(3);
+    expect(summary.trailing7d.revenueUsd).toBeCloseTo(900_000, 9);
+    expect(summary.trailing7d.annualizedRevenueUsd).toBeCloseTo(109_500_000, 9);
+    expect(summary.trailing7d.aprPct).toBeCloseTo(73.0, 9);
+    expect(summary.trailing30d.days).toBe(3);
+    expect(summary.trailing30d.aprPct).toBeCloseTo(73.0, 9);
+    expect(summary.trailing365d.days).toBe(3);
+    expect(summary.trailing365d.aprPct).toBeCloseTo(73.0, 9);
+
+    // Constant-pool 10-day series (11 points -> 10 return days): 7d window takes last 7, 30d takes all 10.
+    const constantPool = Array.from({ length: 11 }, () => ({
       lpRevenueUsd: 100_000,
+      jlpMarketCap: 100_000_000,
     }));
-    const summary = feeYieldSummary(revSeries, 100_000_000);
-    expect(summary.trailing7d.days).toBe(7);
-    expect(summary.trailing7d.revenueUsd).toBeCloseTo(700_000, 9);
-    expect(summary.trailing7d.aprPct).toBeCloseTo(36.5, 9);
-    expect(summary.trailing30d.days).toBe(10);
-    expect(summary.trailing30d.aprPct).toBeCloseTo(36.5, 9);
+    const constSummary = feeYieldSummary(constantPool);
+    expect(constSummary.trailing7d.days).toBe(7);
+    expect(constSummary.trailing7d.revenueUsd).toBeCloseTo(700_000, 9);
+    expect(constSummary.trailing7d.aprPct).toBeCloseTo(36.5, 9);
+    expect(constSummary.trailing30d.days).toBe(10);
+    expect(constSummary.trailing30d.aprPct).toBeCloseTo(36.5, 9);
   });
 });

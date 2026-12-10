@@ -220,7 +220,14 @@ describe.skipIf(!allFixturesExist)("real fixtures end-to-end", () => {
     const { snapshot, pool, custodies, jlpSupplyRaw, jlpDecimals } =
       loadRealSnapshot();
     const cmp = realizedVsOnchain(latest, snapshot);
-    const feeSummary = feeYieldSummary(aligned.days, snapshot.recomputedAumUsd);
+    const feeSummary = feeYieldSummary(aligned.days);
+
+    // Trailing 365d fee APR uses the same daily `lpRevenue_t / jlpMarketCap_{t-1}` helper
+    // as decomposeReturns, so over 365 days it matches `windows[365].sumFees * 100` exactly.
+    expect(feeSummary.trailing365d.days).toBe(365);
+    expect(
+      Math.abs(feeSummary.trailing365d.aprPct - decomp.windows[365].sumFees * 100),
+    ).toBeLessThan(1e-6);
 
     console.log("\n=== Decomposition & Realized-vs-Onchain (Real Fixtures) ===");
     console.log(
@@ -238,7 +245,7 @@ describe.skipIf(!allFixturesExist)("real fixtures end-to-end", () => {
       );
     }
     console.log(
-      `Trailing LP fee yield vs recomputed AUM: 7d=${feeSummary.trailing7d.aprPct.toFixed(2)}%, 30d=${feeSummary.trailing30d.aprPct.toFixed(2)}%, 365d=${feeSummary.trailing365d.aprPct.toFixed(2)}% (Jupiter published APR=${snapshot.feeAprPct.toFixed(2)}%)`,
+      `Trailing LP fee yield (daily market-cap denominator): 7d=${feeSummary.trailing7d.aprPct.toFixed(2)}% (vs Jupiter 7d published APR=${snapshot.feeAprPct.toFixed(2)}%), 30d=${feeSummary.trailing30d.aprPct.toFixed(2)}%, 365d=${feeSummary.trailing365d.aprPct.toFixed(2)}% (decomp 365d fees=${(decomp.windows[365].sumFees * 100).toFixed(2)}%)`,
     );
 
     // Band backtest using the verified-venue consensus funding (assumed constant)

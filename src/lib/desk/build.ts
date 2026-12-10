@@ -368,10 +368,11 @@ export function buildDeskModel(
   const jupNav = jup?.navUsd ?? null;
   const aumCheck = ((snapshot.recomputedAumUsd - snapshot.poolAumUsd) / snapshot.poolAumUsd) * 100;
 
-  const feeSummary = analysis
-    ? feeYieldSummary(analysis.aligned.days, snapshot.recomputedAumUsd)
-    : null;
-  const trailingIds = ["defillama-lp-revenue", ...POOL_IDS];
+  const feeSummary =
+    analysis && analysis.aligned.days.length >= 2
+      ? feeYieldSummary(analysis.aligned.days)
+      : null;
+  const trailingIds = ["defillama-lp-revenue", "cg-market-chart"];
   const apr: Record<AprSource, Figure | null> = {
     jupiter_weekly:
       jup?.aprPct != null

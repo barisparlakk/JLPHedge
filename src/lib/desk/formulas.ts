@@ -49,9 +49,9 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
   fee_apr_trailing: {
     title: "Trailing fee APR",
     expression:
-      "APR = (Σ LPrevenue over N days / N) × 365 / recomputedAUM × 100",
+      "APR = (Σ_t LPrevenue_t / JLPmarketCap_{t−1}) / N × 365 × 100",
     explanation:
-      "DeFiLlama's daily LP revenue, annualised without compounding and divided by today's AUM. N is 7, 30 or 365 days.",
+      "Each day's LP revenue is divided by that day's opening JLP market cap because the pool changes size over time. The daily fee yields are averaged over the last N days (7, 30 or 365) and annualised without compounding.",
   },
   lp_revenue_share: {
     title: "LP revenue from total fees",

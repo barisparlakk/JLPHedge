@@ -403,6 +403,23 @@ export interface DecompositionResult {
   residualLabel: string;
 }
 
+export interface DailyFeeYieldInput {
+  lpRevenueUsd: number;
+  jlpMarketCap: number;
+}
+
+/**
+ * Single day's LP fee yield divided by the previous day's JLP market cap:
+ * `lpRevenue_t / jlpMarketCap_{t-1}`. Shared by `computeDailyReturns` and
+ * `feeYieldSummary` so decomposition and trailing APRs cannot drift apart.
+ */
+export function dailyFeeYield(
+  lpRevenueUsd: number,
+  prevJlpMarketCap: number,
+): number {
+  return prevJlpMarketCap > 0 ? lpRevenueUsd / prevJlpMarketCap : 0;
+}
+
 export function computeDailyReturns(
   alignedDays: readonly AlignedDailyPoint[],
 ): DailyReturnRow[] {
@@ -414,7 +431,7 @@ export function computeDailyReturns(
     const rSol = curr.solPrice / prev.solPrice - 1;
     const rEth = curr.ethPrice / prev.ethPrice - 1;
     const rBtc = curr.btcPrice / prev.btcPrice - 1;
-    const feeYield = curr.lpRevenueUsd / prev.jlpMarketCap;
+    const feeYield = dailyFeeYield(curr.lpRevenueUsd, prev.jlpMarketCap);
     rows.push({
       date: curr.date,
       rJlp,
@@ -630,7 +647,7 @@ export interface TrailingFeeYieldWindow {
   days: number;
   revenueUsd: number;
   annualizedRevenueUsd: number;
-  /** Annualized LP fee yield as a percentage of `poolAumUsd`. */
+  /** Annualized LP fee yield (%): mean daily `lpRevenue_t / jlpMarketCap_{t-1}` × 365 × 100. */
   aprPct: number;
 }
 
@@ -640,17 +657,21 @@ export interface FeeYieldSummary {
   trailing365d: TrailingFeeYieldWindow;
 }
 
+interface DailyFeeObservation {
+  lpRevenueUsd: number;
+  feeYield: number;
+}
+
 function trailingWindow(
-  series: readonly { lpRevenueUsd: number }[],
+  observations: readonly DailyFeeObservation[],
   windowDays: number,
-  poolAumUsd: number,
 ): TrailingFeeYieldWindow {
-  const slice = series.slice(Math.max(0, series.length - windowDays));
+  const slice = observations.slice(Math.max(0, observations.length - windowDays));
   const days = slice.length;
   const revenueUsd = slice.reduce((sum, pt) => sum + pt.lpRevenueUsd, 0);
   const annualizedRevenueUsd = days > 0 ? (revenueUsd / days) * 365 : 0;
-  const aprPct =
-    poolAumUsd > 0 ? (annualizedRevenueUsd / poolAumUsd) * 100 : 0;
+  const sumFeeYield = slice.reduce((sum, pt) => sum + pt.feeYield, 0);
+  const aprPct = days > 0 ? (sumFeeYield / days) * 365 * 100 : 0;
   return {
     days,
     revenueUsd,
@@ -661,15 +682,27 @@ function trailingWindow(
 
 /**
  * Computes trailing 7-day, 30-day, and 365-day realized Jupiter Perps LP supply-side
- * revenue annualized as a percentage of `poolAumUsd`.
+ * fee APR by dividing each day's LP revenue by that day's opening (previous day's)
+ * JLP market cap via `dailyFeeYield` — matching `decomposeReturns`.
+ *
+ * The first element supplies the opening market cap for day 1, so `k` aligned days
+ * produce `k - 1` daily fee-return observations.
  */
 export function feeYieldSummary(
-  series: readonly { lpRevenueUsd: number }[],
-  poolAumUsd: number,
+  series: readonly DailyFeeYieldInput[],
 ): FeeYieldSummary {
+  const observations: DailyFeeObservation[] = [];
+  for (let t = 1; t < series.length; t++) {
+    const prev = series[t - 1]!;
+    const curr = series[t]!;
+    observations.push({
+      lpRevenueUsd: curr.lpRevenueUsd,
+      feeYield: dailyFeeYield(curr.lpRevenueUsd, prev.jlpMarketCap),
+    });
+  }
   return {
-    trailing7d: trailingWindow(series, 7, poolAumUsd),
-    trailing30d: trailingWindow(series, 30, poolAumUsd),
-    trailing365d: trailingWindow(series, 365, poolAumUsd),
+    trailing7d: trailingWindow(observations, 7),
+    trailing30d: trailingWindow(observations, 30),
+    trailing365d: trailingWindow(observations, 365),
   };
 }

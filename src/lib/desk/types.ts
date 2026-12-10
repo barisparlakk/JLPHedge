@@ -204,6 +204,18 @@ export interface DeskModel {
     turnoverPerYear: number;
     /** Added: where `turnoverPerYear` came from. */
     turnoverBasis: "selected_band_backtest" | "default_assumption";
+    /** The same hedge replayed over the last 365 days of real prices, whatever the decomposition window is. Null without history. */
+    replay: {
+      days: number;
+      startDate: string;
+      endDate: string;
+      /** Annualised return on position + margin, funding assumed constant at today's consensus. */
+      onCapitalPct: Figure;
+      /** Same, with the funding cashflow removed. */
+      exFundingOnCapitalPct: Figure;
+      /** Trader PnL and other unexplained drift in JLP over the same days, as % of JLP (from the decomposition residual). */
+      residualPct: Figure;
+    } | null;
   };
   decomposition: {
     window: DeskInputs["decompositionWindow"];

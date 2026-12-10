@@ -660,6 +660,77 @@ export function buildDeskModel(
     leverage: inputs.leverage,
     rebalanceTurnoverPerYear: turnoverPerYear,
   });
+
+  // ---- one-year hedged replay on capital (always last 365 days, independent of decompositionWindow)
+  let replay: DeskModel["apy"]["replay"] = null;
+  if (decomposition !== null && decomposition.days.length > 0) {
+    const replayDays = decomposition.days.slice(
+      Math.max(0, decomposition.days.length - 365),
+    );
+    const replaySummary = decomposition.windows[365];
+    const canReuseSelected =
+      selectedResult !== undefined &&
+      windowDays.length === replayDays.length &&
+      windowDays[0] === replayDays[0];
+    const replayResult = canReuseSelected
+      ? selectedResult
+      : runBandBacktest(
+          replayDays.map((d) => ({
+            date: d.date,
+            rJlp: d.rJlp,
+            rSol: d.rSol,
+            rEth: d.rEth,
+            rBtc: d.rBtc,
+          })),
+          {
+            positionUsd: BACKTEST_REFERENCE_USD,
+            fundingAprPct: fundingAprByAsset,
+            constantTargetBetas: targetBetas,
+            takerFeeBps: inputs.takerFeeBps,
+            slippageBps: inputs.slippageBps,
+            bands: [inputs.bandPct],
+          },
+        )[0]!;
+    const refPos = BACKTEST_REFERENCE_USD;
+    const margin0 = (betaTotal * refPos) / inputs.leverage;
+    const replayCapital = refPos + margin0;
+    const annualizeOnCapital = (pnlUsd: number): number => {
+      const growth = 1 + pnlUsd / replayCapital;
+      return replayCapital > 0 && growth > 0
+        ? (Math.pow(growth, 365 / replayDays.length) - 1) * 100
+        : -100;
+    };
+    const replayExFundingIds = ["cg-market-chart", ...POOL_IDS];
+    const replayOnCapitalIds = [...replayExFundingIds, ...venueIds];
+    const decompIds = ["cg-market-chart", "defillama-lp-revenue"];
+    replay = {
+      days: replayDays.length,
+      startDate: replayDays[0]!.date,
+      endDate: replayDays[replayDays.length - 1]!.date,
+      onCapitalPct: fig(
+        annualizeOnCapital(replayResult.finalEquity - refPos),
+        "pct",
+        replayOnCapitalIds,
+        true,
+        "apy_replay",
+      ),
+      exFundingOnCapitalPct: fig(
+        annualizeOnCapital(replayResult.finalEquity - replayResult.fundingUsd - refPos),
+        "pct",
+        replayExFundingIds,
+        true,
+        "apy_replay",
+      ),
+      residualPct: fig(
+        replaySummary.sumResidual * 100,
+        "pct",
+        decompIds,
+        true,
+        "decomp_residual",
+      ),
+    };
+  }
+
   const apyIds = [...POOL_IDS, ...venueIds, ...(aprFigure.sourceIds ?? [])];
   const uniqueApyIds = [...new Set(apyIds)];
   const apy: DeskModel["apy"] = {
@@ -675,6 +746,7 @@ export function buildDeskModel(
     aprSourceUsed,
     turnoverPerYear,
     turnoverBasis,
+    replay,
   };
 
   // ---- venue table

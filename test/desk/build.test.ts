@@ -197,6 +197,33 @@ describe("buildDeskModel from real fixtures", () => {
     const row = model.bands.rows.find((r) => r.isSelected)!;
     const shortStart = position * Object.values(model.bands.params.targetBetas).reduce((s, b) => s + b, 0);
     expect(apy.turnoverPerYear).toBeCloseTo((row.tradedNotionalUsd / shortStart) * (365 / model.bands.params.days), 9);
+
+    // One-year hedged replay on capital (position + margin0)
+    const replay = apy.replay!;
+    expect(replay).not.toBeNull();
+    expect(replay.days).toBe(365);
+    expect(replay.startDate).toBe(model.decomposition.startDate);
+    expect(replay.endDate).toBe(model.decomposition.endDate);
+    // Exact check against the 365d selected band row and the spec's capital formula:
+    //   margin0   = Σ targetBetas * P / leverage
+    //   capital   = P + margin0
+    //   onCapital = ((1 + (finalEquity - P) / capital)^(365 / 365) - 1) * 100
+    //   exFunding = ((1 + (finalEquity - funding - P) / capital)^(365 / 365) - 1) * 100
+    const betaSum = Object.values(model.bands.params.targetBetas).reduce((s, b) => s + b, 0);
+    const replayCapital = position + (betaSum * position) / DEFAULT_INPUTS.leverage;
+    const expectedOnCapital = ((row.finalEquityUsd - position) / replayCapital) * 100;
+    const expectedExFunding = ((row.finalEquityUsd - row.fundingUsd - position) / replayCapital) * 100;
+    expect(replay.onCapitalPct.value).toBeCloseTo(expectedOnCapital, 9);
+    expect(replay.exFundingOnCapitalPct.value).toBeCloseTo(expectedExFunding, 9);
+    // Also matches apy.capitalUsd (within integer-NAV truncation, < 1e-6 pp)
+    expect(replay.onCapitalPct.value).toBeCloseTo(((row.finalEquityUsd - position) / apy.capitalUsd.value) * 100, 5);
+    expect(replay.residualPct.value).toBeCloseTo(model.decomposition.totals.residualPct.value, 9);
+    expect(replay.onCapitalPct.computedByUs).toBe(true);
+    expect(replay.onCapitalPct.formulaId).toBe("apy_replay");
+    expect(replay.exFundingOnCapitalPct.computedByUs).toBe(true);
+    expect(replay.exFundingOnCapitalPct.formulaId).toBe("apy_replay");
+    expect(replay.residualPct.computedByUs).toBe(true);
+    expect(replay.residualPct.formulaId).toBe("decomp_residual");
   });
 
   it("reproduces realized-vs-onchain betas and the window decomposition identity", () => {
@@ -349,6 +376,12 @@ describe("inputs drive the output", () => {
     );
     for (const s of m.scenarios) expect(s.hedgePnlPct).toBeCloseTo(0, 12);
     expect(m.bands.rows.every((r) => r.rebalances === 0)).toBe(true);
+    // With hedgeRatio 0, margin0 = 0 so capital = position, funding = 0, and the 365d replay
+    // equals JLP's own compounded 365-day return.
+    expect(m.apy.replay).not.toBeNull();
+    expect(m.apy.replay!.days).toBe(365);
+    expect(m.apy.replay!.onCapitalPct.value).toBeCloseTo(m.decomposition.compoundedTotalPct.value, 9);
+    expect(m.apy.replay!.exFundingOnCapitalPct.value).toBeCloseTo(m.decomposition.compoundedTotalPct.value, 9);
   });
 
   it("hedging only SOL leaves ETH and BTC unhedged and keeps the balance identity", () => {
@@ -389,6 +422,25 @@ describe("inputs drive the output", () => {
     expect(all.decomposition.series.length).toBeGreaterThan(model.decomposition.series.length);
     // betas come from the latest rolling fit and do not depend on the window
     expect(all.decomposition.betaSum.realized).toBe(model.decomposition.betaSum.realized);
+
+    // apy.replay always spans the last 365 days regardless of decompositionWindow (30 -> 365 -> all)
+    const w30 = buildDeskModel(payloads, withInputs({ decompositionWindow: 30 }), FIXTURE_NOW);
+    expect(w30.decomposition.days).toBe(30);
+    expect(w30.apy.replay).toEqual(model.apy.replay);
+    expect(short.apy.replay).toEqual(model.apy.replay);
+    expect(all.apy.replay).toEqual(model.apy.replay);
+
+    // Higher leverage posts less margin (smaller capital), so positive replay return on capital rises
+    const lev1 = buildDeskModel(payloads, withInputs({ leverage: 1 }), FIXTURE_NOW);
+    const lev5 = buildDeskModel(payloads, withInputs({ leverage: 5 }), FIXTURE_NOW);
+    expect(model.apy.replay!.onCapitalPct.value).toBeGreaterThan(0);
+    expect(lev1.apy.replay!.onCapitalPct.value).toBeLessThan(model.apy.replay!.onCapitalPct.value);
+    expect(lev5.apy.replay!.onCapitalPct.value).toBeGreaterThan(model.apy.replay!.onCapitalPct.value);
+    expect(lev1.apy.replay!.exFundingOnCapitalPct.value).toBeLessThan(model.apy.replay!.exFundingOnCapitalPct.value);
+    expect(lev5.apy.replay!.exFundingOnCapitalPct.value).toBeGreaterThan(model.apy.replay!.exFundingOnCapitalPct.value);
+    // Residual is a % of JLP, so it does not depend on leverage
+    expect(lev1.apy.replay!.residualPct.value).toBeCloseTo(model.apy.replay!.residualPct.value, 12);
+    expect(lev5.apy.replay!.residualPct.value).toBeCloseTo(model.apy.replay!.residualPct.value, 12);
 
     const back = buildDeskModel(payloads, DEFAULT_INPUTS, FIXTURE_NOW);
     expect(back).toEqual(model);
@@ -473,6 +525,7 @@ describe("robustness", () => {
     expect(m.apy.aprSourceUsed).toBe("jupiter_weekly");
     expect(m.meta.warnings.some((w) => w.includes("APR is unavailable"))).toBe(true);
     expect(m.apy.turnoverBasis).toBe("default_assumption");
+    expect(m.apy.replay).toBeNull();
     // Without derivatives the ticket still sizes tokens and notional from the pool, with no venue
     expect(m.ticket).toHaveLength(3);
     for (const line of m.ticket) {
@@ -583,6 +636,11 @@ describe("summary for review", () => {
     lines.push(
       `APY: yield $${f(a.jlpYieldUsd.value)} + funding $${f(a.fundingUsd.value)} - cost $${f(a.tradingCostUsd.value)} = net $${f(a.netUsd.value)}; on capital $${f(a.capitalUsd.value)} (margin $${f(a.marginUsd.value)}) ${f(a.netApyOnCapitalPct.value)}%, on position ${f(a.netApyOnPositionPct.value)}%, unhedged ${f(a.unhedgedApyPct.value)}%; turnover ${f(a.turnoverPerYear)}x/yr`,
     );
+    if (a.replay) {
+      lines.push(
+        `Replay (${a.replay.days}d ${a.replay.startDate} -> ${a.replay.endDate}): onCapital ${f(a.replay.onCapitalPct.value)}%, exFunding ${f(a.replay.exFundingOnCapitalPct.value)}%, residual ${f(a.replay.residualPct.value)}%`,
+      );
+    }
     const d = model.decomposition;
     lines.push(
       `Decomposition ${d.window}d ${d.startDate} -> ${d.endDate}: total ${f(d.totals.totalPct.value)}% = basket ${f(d.totals.basketPct.value)}% + fees ${f(d.totals.feesPct.value)}% + residual ${f(d.totals.residualPct.value)}% (compounded ${f(d.compoundedTotalPct.value)}%)`,

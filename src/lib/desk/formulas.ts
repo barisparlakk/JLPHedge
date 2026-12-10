@@ -195,6 +195,13 @@ export const FORMULAS: Readonly<Record<string, FormulaEntry>> = {
     expression: "netAPY = net / position × 100",
     explanation: "Return measured on the JLP value alone, ignoring margin.",
   },
+  apy_replay: {
+    title: "One-year hedged replay on capital",
+    expression:
+      "replayAPY = ((1 + (finalEquity − P) / (P + margin0))^(365 / days) − 1) × 100",
+    explanation:
+      "Replays your hedge over the last 365 days of real prices with your band, fees and leverage, measured on position plus initial margin. Historical funding is not available, so today's consensus funding is held constant (and removed in the ex-funding figure).",
+  },
   decomp_basket: {
     title: "Basket return",
     expression: "basket_t = Σ β_{i,t−1} × r_{i,t}",

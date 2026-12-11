@@ -195,7 +195,7 @@ export function Venues({
                             <span className={styles.contract}>
                               {r.symbol}
                               {r.isSolanaNative ? ", on Solana" : ""}
-                              {r.isBest ? ", best yield" : ""}
+                              {r.isBest ? ", best confirmed" : ""}
                             </span>
                             <span className={styles.narrow}>
                               {moneyCompact(r.openInterestUsd)} open, every{" "}
@@ -260,8 +260,8 @@ export function Venues({
           <p className={shared.note}>
             Only dollar-settled contracts are listed. A coin-margined short is backed by {asset}{" "}
             itself, which brings back the exposure you are hedging. Venues marked "assumed" or "not
-            checked" are read as paying every 8 hours. Assumed ones are never picked as best. Basis
-            is the contract's premium to spot.
+            checked" are read as paying every 8 hours. Assumed ones are never picked for you, so "best
+            confirmed" can sit below them. Basis is the contract's premium to spot.
           </p>
         </>
       )}

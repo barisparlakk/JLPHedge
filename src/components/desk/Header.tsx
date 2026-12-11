@@ -3,7 +3,7 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useEffect, useState } from "react";
 import type { DeskModel } from "../../lib/desk";
-import { COINGECKO_HREF } from "./context";
+import { CoinGeckoCredit } from "./CoinGeckoCredit";
 import { agoLabel, dateLabel, money, moneyCompact, percentSigned, plain, shortAddress } from "./fmt";
 import { Num } from "./How";
 import { Mark } from "./icons";
@@ -35,11 +35,6 @@ export function Header({
 }) {
   const { connected, publicKey } = useWallet();
   const owner = publicKey?.toBase58();
-  const cg = model?.sources.find((s) => s.provider === "CoinGecko" && s.attribution)
-    ?.attribution ?? {
-    text: "Powered by CoinGecko API",
-    href: COINGECKO_HREF,
-  };
   const pool = model?.pool;
 
   return (
@@ -88,23 +83,23 @@ export function Header({
       )}
 
       <div className={styles.status}>
-        <p className={styles.feed}>
-          <span title={model ? `Solana slot ${plain(model.meta.slot, 0)}` : undefined}>
-            {!model ? (
-              "Loading pool data"
-            ) : model.meta.mode === "fixture" ? (
-              `Snapshot from ${dateLabel(model.meta.capturedAt ?? model.meta.builtAt)}`
-            ) : (
-              <>
-                Live
-                <Updated at={fetchedAt} />
-              </>
-            )}
-          </span>
-          <a href={cg.href} target="_blank" rel="noreferrer">
-            {cg.text}
-          </a>
-        </p>
+        <div className={styles.feed}>
+          <p>
+            <span title={model ? `Solana slot ${plain(model.meta.slot, 0)}` : undefined}>
+              {!model ? (
+                "Loading pool data"
+              ) : model.meta.mode === "fixture" ? (
+                `Snapshot from ${dateLabel(model.meta.capturedAt ?? model.meta.builtAt)}`
+              ) : (
+                <>
+                  Live
+                  <Updated at={fetchedAt} />
+                </>
+              )}
+            </span>
+          </p>
+          <CoinGeckoCredit />
+        </div>
         <button
           type="button"
           className={styles.refresh}

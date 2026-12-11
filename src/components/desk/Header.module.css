@@ -48,14 +48,18 @@
 
 .feed {
   display: grid;
-  justify-items: end;
-  color: var(--fg-2);
   white-space: nowrap;
 }
 
-.feed > span {
-  color: var(--fg);
+.feed p {
   font-weight: 600;
+}
+
+/* Two lines share the bar, so the credit gives up its tall hit area where a mouse is used. */
+@media (min-width: 1100px) and (pointer: fine) {
+  .feed a {
+    min-height: 1.75rem;
+  }
 }
 
 .refresh {
@@ -106,6 +110,14 @@
 }
 
 @media (max-width: 1199px) {
+  .bar {
+    column-gap: 1.25rem;
+  }
+
+  .market {
+    gap: 1rem;
+  }
+
   .market > div:last-child {
     display: none;
   }
@@ -145,11 +157,7 @@
     justify-content: space-between;
     margin-left: calc(var(--pad) * -1);
     margin-right: 0;
-    padding: 0.25rem var(--pad);
-  }
-
-  .feed {
-    justify-items: start;
+    padding: 0.625rem var(--pad) 0.25rem;
   }
 }
 
@@ -159,13 +167,5 @@
     gap: 0.75rem;
     font-size: var(--t-xs);
     font-stretch: 92%;
-  }
-}
-
-@media (max-width: 1099px), (pointer: coarse) {
-  .feed a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.75rem;
   }
 }

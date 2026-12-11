@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import type { AssetSymbol, DeskInputs, DeskModel, VenueRow } from "../../lib/desk";
-import { COINGECKO_HREF } from "./context";
+import { CoinGeckoCredit } from "./CoinGeckoCredit";
 import { Num } from "./How";
 import { TokenIcon } from "./icons";
 import { intervalLabel, intervalLabelShort, moneyCompact, percent, percentSigned } from "./fmt";
@@ -31,10 +31,6 @@ export function Venues({
 }) {
   const [showAll, setShowAll] = useState(false);
   const uid = useId();
-  const attribution = model.sources.find((s) => s.id === "cg-derivatives")?.attribution ?? {
-    text: "Powered by CoinGecko API",
-    href: COINGECKO_HREF,
-  };
 
   const rows: VenueRow[] = useMemo(
     () => [...model.venues[asset]].sort((a, b) => b.netApyIfUsedPct - a.netApyIfUsedPct),
@@ -252,9 +248,7 @@ export function Venues({
                 Go back to the best venue
               </button>
             )}
-            <a href={attribution.href} target="_blank" rel="noreferrer" className={shared.credit}>
-              {attribution.text}
-            </a>
+            <CoinGeckoCredit />
           </div>
 
           <p className={shared.note}>

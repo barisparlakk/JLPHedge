@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import type { DeskInputs, DeskModel, Figure } from "../../lib/desk";
-import { COINGECKO_HREF } from "./context";
+import { CoinGeckoCredit } from "./CoinGeckoCredit";
 import { dateLabel, monthYear, percentSigned, plain, shortDate } from "./fmt";
 import { Num } from "./How";
 import styles from "./History.module.css";
@@ -40,10 +40,6 @@ export function History({
   const uid = useId();
   const d = model.decomposition;
   const ready = model.meta.available.history && !failed;
-  const cg = model.sources.find((s) => s.id === "cg-market-chart")?.attribution ?? {
-    text: "Powered by CoinGecko API",
-    href: COINGECKO_HREF,
-  };
   const totals: Array<{ color: string; name: string; detail: string; figure: Figure }> = [
     {
       color: "var(--long)",
@@ -152,11 +148,9 @@ export function History({
           <p className={shared.note}>
             {dateLabel(d.startDate)} to {dateLabel(d.endDate)}, {plain(d.days, 0)} days.{" "}
             {d.startReason}. JLP and spot prices come from CoinGecko, fee income from DeFiLlama. The
-            split is our calculation.{" "}
-            <a href={cg.href} target="_blank" rel="noreferrer">
-              {cg.text}
-            </a>
+            split is our calculation.
           </p>
+          <CoinGeckoCredit />
 
           <div className={styles.beta}>
             <div>

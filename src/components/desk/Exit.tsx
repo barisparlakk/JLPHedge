@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import type { DeskModel } from "../../lib/desk";
-import { COINGECKO_HREF } from "./context";
+import { CoinGeckoCredit } from "./CoinGeckoCredit";
 import { dateTimeLabel, money, moneyCompact, percent, percentSigned, shortDate } from "./fmt";
 import { How, Num } from "./How";
 import { LineChart } from "./LineChart";
@@ -59,10 +59,6 @@ export function Exit({
   const uid = useId();
   const exit = model.exit;
   const navUsd = model.pool.navUsd.value;
-  const cg = model.sources.find((s) => s.id === "cg-onchain-jlp")?.attribution ?? {
-    text: "Powered by CoinGecko API",
-    href: COINGECKO_HREF,
-  };
 
   return (
     <section aria-labelledby={`${uid}-h`}>
@@ -165,9 +161,7 @@ export function Exit({
             liquidity does not give a reliable slippage figure, so check a live quote before
             trading. <How figure={exit.high7d} label="7-day DEX price range" />
           </p>
-          <a href={cg.href} target="_blank" rel="noreferrer" className={shared.credit}>
-            {cg.text}
-          </a>
+          <CoinGeckoCredit />
         </>
       )}
     </section>

@@ -1,166 +1,141 @@
 .shell {
-  min-height: 100vh;
+  --rail: 23rem;
+  --rail-pad: 1.5rem;
   display: flex;
   flex-direction: column;
-  background: var(--paper);
-  color: var(--ink);
+  min-height: 100vh;
 }
 
 .skip {
   position: absolute;
-  left: 1rem;
-  top: -4rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--accent-on);
-  font-weight: 700;
-  z-index: 100;
-  text-decoration: none;
+  left: 0;
+  top: -5rem;
+  z-index: 80;
+  padding: 0.875rem 1.25rem;
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .skip:focus {
-  top: 0.5rem;
+  top: 0;
 }
 
 .main {
-  flex: 1 0 auto;
-  width: 100%;
-  max-width: 90rem;
-  margin-inline: auto;
-  padding: 1rem 1.25rem 3rem;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "hero side"
+    "detail side";
+  flex: 1;
 }
 
 .main:focus {
   outline: none;
 }
 
-.kpiRow {
-  margin-bottom: 1rem;
-}
-
-/* Asymmetric 2-column Solana DeFi workspace: analytics left (~68%), sticky ticket right (396px). */
-.workspace {
+.hero {
+  grid-area: hero;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 24.75rem;
-  gap: 1.25rem;
-  align-items: start;
+  align-content: start;
+  gap: 1.75rem;
+  padding: 1.75rem var(--pad) 1.5rem;
+  background: var(--bg);
+}
+
+.hero:only-child {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
+.trade {
+  max-width: 26ch;
+  font-size: clamp(1.625rem, 1.1rem + 1.9vw, 2.75rem);
+  font-stretch: 118%;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.reason {
+  margin-top: 0.75rem;
+  max-width: 74ch;
+  color: var(--fg-2);
+  text-wrap: pretty;
+}
+
+.side {
+  grid-area: side;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+}
+
+.stick {
+  position: sticky;
+  top: min(0px, calc(100vh - var(--rail-h)));
+}
+
+.detail {
+  grid-area: detail;
   min-width: 0;
-}
-
-.leftCol {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  min-width: 0;
-}
-
-.rightCol {
-  position: static;
-  min-width: 0;
-}
-
-@media (min-width: 1100px) {
-  .rightCol {
-    position: sticky;
-    top: min(calc(var(--header-h, 61px) + 16px), calc(100vh - var(--panel-h, 760px) - 16px));
-  }
-}
-
-.balanceSlot,
-.analyticsSlot {
-  min-width: 0;
-}
-
-@media (max-width: 1099px) {
-  .workspace {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  /* On tablet/mobile, place the Hedge Policy Ticket right after the KPI strip, then The balance, then analytics. */
-  .leftCol {
-    display: contents;
-  }
-
-  .rightCol {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    order: 1;
-    width: 100%;
-  }
-
-  .balanceSlot {
-    order: 2;
-  }
-
-  .analyticsSlot {
-    order: 3;
-  }
-}
-
-@media (max-width: 699px) {
-  .workspace {
-    gap: 0.625rem;
-  }
-
-  .main {
-    padding: 0.625rem 0.75rem 1.5rem;
-  }
-
-  .kpiRow {
-    margin-bottom: 0.625rem;
-  }
-}
-
-.skelWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.skelKpis {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-@media (max-width: 699px) {
-  .skelKpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.skel {
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-lg);
-}
-
-.fatal {
-  max-width: 44rem;
-  padding-block: 2rem;
 }
 
 .footer {
-  border-top: 1px solid var(--rule);
-  background: var(--paper);
-}
-
-.footerInner {
-  width: 100%;
-  max-width: 90rem;
-  margin-inline: auto;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: 1.25rem var(--pad) 2rem;
+  font-size: var(--t-sm);
   color: var(--ink-3);
-  font-size: var(--step--2);
 }
 
-@media (max-width: 699px) {
-  .footerInner {
-    padding: 0.75rem 0.875rem 1.25rem;
+/* Loading: the book's own shape, at rest. */
+.waiting {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 64rem;
+}
+
+.loading {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: 3rem;
+}
+
+.loading span {
+  height: 2.25rem;
+  margin-inline: auto;
+  width: 100%;
+  border-inline: solid var(--cobalt-deep);
+  border-inline-width: calc(50% - 3.75rem);
+}
+
+.loading span:nth-child(2) {
+  width: 40%;
+}
+
+.loading span:nth-child(3) {
+  width: 50%;
+}
+
+@media (max-width: 1099px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      "hero"
+      "side"
+      "detail";
+  }
+
+  .side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .stick {
+    position: static;
+  }
+
+  .shell {
+    --rail-pad: var(--pad);
   }
 }

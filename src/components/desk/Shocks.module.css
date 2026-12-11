@@ -1,77 +1,8 @@
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.1875rem 0.55rem;
-  border-radius: 999px;
-  border: 1px solid var(--rule);
-  background: var(--field);
-  color: var(--ink-3);
-  font-size: var(--step--2);
-  font-weight: 600;
+.shocks {
+  margin-top: 1.5rem;
 }
 
-.shockDown {
-  color: var(--bad);
-  font-weight: 700;
-}
-
-.shockUp {
-  color: var(--fees-ink);
-  font-weight: 700;
-}
-
-.rehedge {
-  color: var(--ink-3);
-  font-size: var(--step--2);
-}
-
-.missNeutral {
-  color: var(--ink-2);
-  font-weight: 600;
-}
-
-.headShort,
-.mobileHint {
-  display: none;
-}
-
-@media (max-width: 699px) {
-  .deskOnly {
-    display: none;
-  }
-
-  .headFull {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .headShort {
-    display: inline;
-  }
-
-  .mobileHint {
-    display: inline;
-  }
-
-  .shockTable {
-    font-size: 0.78rem;
-  }
-
-  .shockTable th,
-  .shockTable td {
-    padding: 0.375rem 0.4rem;
-  }
-
-  .shockTable th:first-child,
-  .shockTable td:first-child {
-    padding-left: 0.625rem;
-  }
-
-  .shockTable th:last-child,
-  .shockTable td:last-child {
-    padding-right: 0.625rem;
-  }
+.trade {
+  color: var(--fg-2);
+  font-size: var(--t-sm);
 }

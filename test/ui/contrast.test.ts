@@ -29,12 +29,7 @@ function blockAfter(marker: string): string {
   throw new Error("unbalanced braces");
 }
 
-const dark = declarations(blockAfter(":root {"));
-const lightOverride = declarations(blockAfter(':root[data-theme="light"]'));
-const themes: Array<[string, Theme]> = [
-  ["dark", dark],
-  ["light", { ...dark, ...lightOverride }],
-];
+const tokens = declarations(blockAfter(":root {"));
 
 function channel(v: number): number {
   const c = v / 255;
@@ -55,84 +50,51 @@ export function ratio(a: string, b: string): number {
 
 /** Text token on background token, minimum WCAG ratio. */
 const TEXT_PAIRS: Array<[fg: string, bg: string, min: number]> = [
+  ["on-cobalt", "cobalt", 7],
+  ["on-cobalt", "cobalt-deep", 7],
+  ["on-cobalt-2", "cobalt", 4.5],
+  ["on-cobalt-2", "cobalt-deep", 4.5],
+  ["gap-cobalt", "cobalt", 4.5],
+  ["cobalt-deep", "on-cobalt", 7],
+  ["cobalt-deep", "on-cobalt-2", 7],
   ["ink", "paper", 7],
-  ["ink", "paper-2", 7],
-  ["ink", "field", 7],
+  ["ink", "shade", 7],
+  ["ink", "select", 7],
   ["ink-2", "paper", 4.5],
-  ["ink-2", "paper-2", 4.5],
-  ["ink-2", "field", 4.5],
   ["ink-3", "paper", 4.5],
-  ["ink-3", "paper-2", 4.5],
-  ["ink-3", "field", 4.5],
-  ["accent", "paper", 4.5],
-  ["accent", "paper-2", 4.5],
-  ["accent", "field", 4.5],
-  ["accent-on", "accent", 4.5],
-  ["exposure-ink", "paper", 4.5],
-  ["exposure-ink", "paper-2", 4.5],
-  ["exposure-ink", "field", 4.5],
-  ["hedge", "paper", 4.5],
-  ["hedge", "paper-2", 4.5],
-  ["hedge", "field", 4.5],
-  ["residual", "paper", 4.5],
-  ["residual", "paper-2", 4.5],
-  ["bad", "paper", 4.5],
-  ["bad", "paper-2", 4.5],
-  ["bad", "field", 4.5],
-  ["fees-ink", "paper", 4.5],
-  ["fees-ink", "paper-2", 4.5],
-  ["hedge-on", "hedge", 4.5],
-  ["badge-ink", "badge-bg", 7],
-  ["exp-sol-on", "exp-sol", 4.5],
-  ["exp-eth-on", "exp-eth", 4.5],
-  ["exp-btc-on", "exp-btc", 4.5],
-  ["sh-sol-on", "sh-sol", 4.5],
-  ["sh-eth-on", "sh-eth", 4.5],
-  ["sh-btc-on", "sh-btc", 4.5],
+  ["ink-3", "shade", 4.5],
+  ["ink-3", "select", 4.5],
+  ["cobalt", "paper", 4.5],
+  ["gain", "paper", 4.5],
+  ["gain", "shade", 4.5],
+  ["gain", "select", 4.5],
+  ["loss", "paper", 4.5],
+  ["loss", "shade", 4.5],
+  ["loss", "select", 4.5],
 ];
 
 /** Non-text marks and control boundaries need 3:1 against the surface they sit on. */
 const GRAPHIC_PAIRS: Array<[fg: string, bg: string, min: number]> = [
+  ["long-cobalt", "cobalt", 3],
+  ["short-cobalt", "cobalt", 3],
+  ["gap-cobalt", "cobalt", 3],
+  ["cobalt-edge", "cobalt", 3],
   ["edge", "paper", 3],
-  ["edge", "paper-2", 3],
-  ["edge", "field", 3],
-  ["focus", "paper", 3],
-  ["focus", "paper-2", 3],
-  ["focus", "field", 3],
-  ["accent", "paper", 3],
-  ["exposure", "paper", 3],
-  ["hedge", "paper", 3],
-  ["residual", "paper", 3],
+  ["long", "paper", 3],
+  ["short", "paper", 3],
+  ["short", "select", 3],
   ["fees", "paper", 3],
-  ["naive", "paper", 3],
-  ["ink", "paper", 3],
-  ["exp-sol", "paper", 3],
-  ["sh-sol", "paper", 3],
+  ["rest", "paper", 3],
 ];
 
 describe("token contrast", () => {
-  for (const [name, theme] of themes) {
-    describe(name, () => {
-      for (const [fg, bg, min] of TEXT_PAIRS) {
-        it(`text ${fg} on ${bg} is at least ${min}:1`, () => {
-          const f = theme[fg];
-          const b = theme[bg];
-          expect(f, `--${fg} missing`).toBeTruthy();
-          expect(b, `--${bg} missing`).toBeTruthy();
-          expect(ratio(f!, b!)).toBeGreaterThanOrEqual(min);
-        });
-      }
-      for (const [fg, bg, min] of GRAPHIC_PAIRS) {
-        it(`mark ${fg} on ${bg} is at least ${min}:1`, () => {
-          expect(ratio(theme[fg]!, theme[bg]!)).toBeGreaterThanOrEqual(min);
-        });
-      }
+  for (const [fg, bg, min] of [...TEXT_PAIRS, ...GRAPHIC_PAIRS]) {
+    it(`${fg} on ${bg} is at least ${min}:1`, () => {
+      const f = tokens[fg];
+      const b = tokens[bg];
+      expect(f, `--${fg} missing`).toBeTruthy();
+      expect(b, `--${bg} missing`).toBeTruthy();
+      expect(ratio(f!, b!)).toBeGreaterThanOrEqual(min);
     });
   }
-
-  it("re-derives every colour token for light instead of inheriting the dark value", () => {
-    for (const key of Object.keys(dark)) {
-      expect(lightOverride[key], `--${key} is missing from the light theme`).toBeTruthy();
-    }
-  });
 });

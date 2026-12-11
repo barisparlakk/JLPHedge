@@ -3,29 +3,32 @@
 import { useId, useMemo, useState } from "react";
 import type { AssetSymbol, DeskInputs, DeskModel, VenueRow } from "../../lib/desk";
 import { COINGECKO_HREF } from "./context";
-import { How } from "./How";
+import { Num } from "./How";
+import { TokenIcon } from "./icons";
 import { intervalLabel, intervalLabelShort, moneyCompact, percent, percentSigned } from "./fmt";
 import shared from "./shared.module.css";
-import { Tabs } from "./Tabs";
 import styles from "./Venues.module.css";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
-const COLLAPSED = 4;
+const COLLAPSED = 6;
 
 export function Venues({
   model,
   inputs,
   onChange,
+  asset,
+  onAsset,
   failed,
   onRetry,
 }: {
   model: DeskModel;
   inputs: DeskInputs;
   onChange: (patch: Partial<DeskInputs>) => void;
+  asset: AssetSymbol;
+  onAsset: (asset: AssetSymbol) => void;
   failed?: string;
   onRetry: () => void;
 }) {
-  const [asset, setAsset] = useState<AssetSymbol>("SOL");
   const [showAll, setShowAll] = useState(false);
   const uid = useId();
   const attribution = model.sources.find((s) => s.id === "cg-derivatives")?.attribution ?? {
@@ -51,21 +54,38 @@ export function Venues({
   const chosen = inputs.venueByAsset[asset];
 
   return (
-    <section id="venues" className={shared.card} aria-labelledby={`${uid}-h`}>
-      <div className={shared.cardHead}>
-        <h2 id={`${uid}-h`} className={shared.h2}>
-          Where to short
-        </h2>
-        <span className={styles.attrTop}>
-          <a href={attribution.href} target="_blank" rel="noreferrer">
-            {attribution.text}
-          </a>
-        </span>
+    <section aria-labelledby={`${uid}-h`}>
+      <div className={shared.headRow}>
+        <div>
+          <h2 id={`${uid}-h`} className={shared.h2}>
+            Where to short {asset}
+          </h2>
+          <p className={shared.lede}>
+            Every venue pays or charges shorts a different funding rate. Pick one and the order form
+            updates.
+          </p>
+        </div>
+        <fieldset className={shared.segmented}>
+          <legend>Asset</legend>
+          {ASSETS.map((a) => (
+            <label key={a} className={shared.segment}>
+              <input
+                type="radio"
+                name={`${uid}-asset`}
+                checked={asset === a}
+                onChange={() => {
+                  onAsset(a);
+                  setShowAll(false);
+                }}
+              />
+              <span>
+                <TokenIcon symbol={a} size={18} />
+                {a}
+              </span>
+            </label>
+          ))}
+        </fieldset>
       </div>
-      <p className={shared.lede}>
-        Perpetual funding paid to shorts on each venue. Select a row to route that asset's short leg
-        in your hedge ticket.
-      </p>
 
       {!model.meta.available.derivatives || failed ? (
         <div className={shared.error} role="alert">
@@ -78,106 +98,91 @@ export function Venues({
           </button>
         </div>
       ) : (
-        <Tabs
-          label="Asset"
-          value={asset}
-          onChange={(a) => {
-            setAsset(a);
-            setShowAll(false);
-          }}
-          tabs={ASSETS.map((a) => ({ id: a, label: a }))}
-        >
-          <div className={styles.consensusBar}>
-            <div className={styles.consensusMeta}>
-              <p className={styles.consensus}>
-                Consensus {asset} funding:{" "}
-                <strong className={consensus.value >= 0 ? shared.pos : shared.neg}>
-                  {percentSigned(consensus.value)} a year
-                </strong>{" "}
-                <How figure={consensus} label={`${asset} consensus funding`} />
-                {!hedged && <span className={shared.hint}> {asset} is not hedged right now.</span>}
-              </p>
-              {pastYearFunding && (
-                <p className={styles.pastYearFunding}>
-                  Past year on Hyperliquid:{" "}
-                  <strong className={pastYearFunding.value >= 0 ? shared.pos : shared.neg}>
-                    {percentSigned(pastYearFunding.value, 1)}
-                  </strong>{" "}
-                  <How
+        <>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Consensus funding, a year</dt>
+              <dd>
+                <Num
+                  figure={consensus}
+                  text={percentSigned(consensus.value)}
+                  label={`${asset} consensus funding`}
+                />
+              </dd>
+            </div>
+            {pastYearFunding && (
+              <div>
+                <dt>Past year on Hyperliquid</dt>
+                <dd>
+                  <Num
                     figure={pastYearFunding}
+                    text={percentSigned(pastYearFunding.value, 1)}
                     label={`${asset} past-year Hyperliquid funding`}
                   />
-                </p>
-              )}
-              {marketOi && (
-                <p className={styles.marketOi}>
-                  Open interest, all venues:{" "}
-                  <strong className={shared.num}>
-                    {moneyCompact(marketOi.openInterestUsd.value)}
-                  </strong>{" "}
-                  (
-                  <span
-                    className={`${shared.num} ${
-                      marketOi.oiChange24hPct.value >= 0 ? shared.pos : shared.neg
-                    }`}
-                  >
-                    {percentSigned(marketOi.oiChange24hPct.value, 1)}
-                  </span>{" "}
-                  in 24h){" "}
-                  <How
-                    figure={marketOi.openInterestUsd}
-                    label={`${asset} market-wide open interest`}
-                  />
-                </p>
-              )}
-            </div>
-            {chosen && (
-              <button
-                type="button"
-                className={shared.linkButton}
-                onClick={() => {
-                  const next = { ...inputs.venueByAsset };
-                  delete next[asset];
-                  onChange({ venueByAsset: next });
-                }}
-              >
-                Reset to best venue
-              </button>
+                </dd>
+              </div>
             )}
-          </div>
+            {marketOi && (
+              <div>
+                <dt>Open interest, all venues</dt>
+                <dd>
+                  <Num
+                    figure={marketOi.openInterestUsd}
+                    text={moneyCompact(marketOi.openInterestUsd.value)}
+                    label={`${asset} market-wide open interest`}
+                  />{" "}
+                  <small>{percentSigned(marketOi.oiChange24hPct.value, 1)} in 24h</small>
+                </dd>
+              </div>
+            )}
+            {!hedged && (
+              <div>
+                <dt>In your hedge</dt>
+                <dd>No, {asset} is off</dd>
+              </div>
+            )}
+          </dl>
 
-          <div className={shared.tableWrap} role="radiogroup" aria-label={`${asset} venue`}>
-            <table className={`${shared.table} ${styles.venueTable}`}>
+          <div role="radiogroup" aria-label={`${asset} venue`}>
+            <table className={`${shared.table} ${styles.venues}`}>
               <caption className={shared.srOnly}>
                 {asset} perpetual venues, best net yield first
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Market</th>
-                  <th scope="col" className={styles.deskOnly}>
+                  <th scope="col">Venue</th>
+                  <th scope="col" className={shared.wideOnly}>
                     Rate
                   </th>
-                  <th scope="col">Interval</th>
-                  <th scope="col">Funding APR</th>
-                  <th scope="col" className={styles.deskOnly}>
+                  <th scope="col" className={shared.wideOnly}>
+                    Paid every
+                  </th>
+                  <th scope="col">Funding a year</th>
+                  <th scope="col" className={shared.wideOnly}>
                     Basis
                   </th>
-                  <th scope="col">Open interest</th>
-                  <th scope="col">Net yield if used</th>
+                  <th scope="col" className={shared.wideOnly}>
+                    Open interest
+                  </th>
+                  <th scope="col">Your net yield</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((r) => {
                   const rid = `${uid}-${asset}-${r.market}`;
-                  const fundingPositive = r.fundingAprPct >= 0;
+                  const interval = {
+                    hours: r.intervalHours,
+                    verified: r.intervalVerified,
+                    assumed: r.intervalAssumed,
+                  };
                   return (
                     <tr key={r.market + r.symbol} data-selected={r.isSelected}>
-                      <td className={styles.cellMarket}>
+                      <td>
                         <label className={styles.pick} htmlFor={rid}>
                           <input
                             id={rid}
                             type="radio"
-                            name={`${uid}-${asset}`}
+                            name={`${uid}-${asset}-venue`}
                             checked={r.isSelected}
                             onChange={() =>
                               onChange({
@@ -185,57 +190,37 @@ export function Venues({
                               })
                             }
                           />
-                          <span className={styles.dot} aria-hidden="true" />
-                          <span className={styles.name}>
-                            {r.market}
-                            {r.isSolanaNative && (
-                              <span className={`${shared.tag} ${shared.tagSolana}`}>Solana</span>
-                            )}
-                            {r.isBest && (
-                              <span className={`${shared.tag} ${shared.tagBest}`}>Best</span>
-                            )}
-                            <span className={styles.contract}>{r.symbol}</span>
+                          <span>
+                            <strong>{r.market}</strong>
+                            <span className={styles.contract}>
+                              {r.symbol}
+                              {r.isSolanaNative ? ", on Solana" : ""}
+                              {r.isBest ? ", best yield" : ""}
+                            </span>
+                            <span className={styles.narrow}>
+                              {moneyCompact(r.openInterestUsd)} open, every{" "}
+                              {intervalLabelShort(interval)}
+                            </span>
                           </span>
                         </label>
                       </td>
-                      <td className={`${shared.num} ${styles.deskOnly}`}>
+                      <td className={`${shared.num} ${shared.wideOnly}`}>
                         {percent(r.fundingRatePct, 4)}
                       </td>
-                      <td className={`${styles.intervalCell} ${styles.cellInterval}`}>
-                        <span className={styles.intervalFull}>
-                          {intervalLabel({
-                            hours: r.intervalHours,
-                            verified: r.intervalVerified,
-                            assumed: r.intervalAssumed,
-                          })}
-                        </span>
-                        <span className={styles.intervalShort} aria-hidden="true">
-                          {intervalLabelShort({
-                            hours: r.intervalHours,
-                            verified: r.intervalVerified,
-                            assumed: r.intervalAssumed,
-                          })}
-                        </span>
-                      </td>
+                      <td className={shared.wideOnly}>{intervalLabel(interval)}</td>
                       <td
-                        className={`${shared.num} ${styles.cellFunding} ${
-                          fundingPositive ? shared.pos : shared.neg
-                        }`}
+                        className={`${shared.num} ${r.fundingAprPct < 0 ? shared.neg : shared.pos}`}
                       >
                         {percentSigned(r.fundingAprPct, 1)}
                       </td>
-                      <td className={`${shared.num} ${styles.deskOnly}`}>
+                      <td className={`${shared.num} ${shared.wideOnly}`}>
                         {r.basisPct === null ? "None" : percentSigned(r.basisPct, 2)}
                       </td>
-                      <td className={`${shared.num} ${styles.cellOi}`}>
+                      <td className={`${shared.num} ${shared.wideOnly}`}>
                         {moneyCompact(r.openInterestUsd)}
                       </td>
-                      <td className={`${shared.num} ${styles.netCell} ${styles.cellNet}`}>
+                      <td className={`${shared.num} ${shared.strong}`}>
                         {percent(r.netApyIfUsedPct, 1)}
-                        <span className={styles.netMobileLabel} aria-hidden="true">
-                          {" "}
-                          net
-                        </span>
                       </td>
                     </tr>
                   );
@@ -254,17 +239,31 @@ export function Venues({
                 {showAll ? "Show fewer venues" : `Show all ${rows.length} venues`}
               </button>
             )}
+            {chosen && (
+              <button
+                type="button"
+                className={shared.linkButton}
+                onClick={() => {
+                  const next = { ...inputs.venueByAsset };
+                  delete next[asset];
+                  onChange({ venueByAsset: next });
+                }}
+              >
+                Go back to the best venue
+              </button>
+            )}
+            <a href={attribution.href} target="_blank" rel="noreferrer" className={shared.credit}>
+              {attribution.text}
+            </a>
           </div>
+
           <p className={shared.note}>
-            "Best" marks the highest net yield among venues whose funding interval is known; the
-            others are assumed at 8h. Net yield if used is the whole-position yield on capital with
-            this venue standing in for {asset} and the other legs unchanged. Basis is the
-            perpetual's premium to spot. Only dollar-settled contracts are listed, the deepest one
-            per venue: a coin-margined short is backed by {asset} itself, which would add back the
-            exposure you are hedging. Intervals marked "standard, not checked" are the usual 8
-            hours without venue confirmation.
+            Only dollar-settled contracts are listed. A coin-margined short is backed by {asset}{" "}
+            itself, which brings back the exposure you are hedging. Venues marked "assumed" or "not
+            checked" are read as paying every 8 hours. Assumed ones are never picked as best. Basis
+            is the contract's premium to spot.
           </p>
-        </Tabs>
+        </>
       )}
     </section>
   );

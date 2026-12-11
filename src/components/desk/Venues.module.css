@@ -1,271 +1,119 @@
-.attrTop {
-  font-size: var(--step--2);
-  color: var(--ink-3);
-}
-
-.attrTop a {
-  color: var(--ink-3);
-  text-decoration: none;
-}
-
-.attrTop a:hover {
-  color: var(--ink-2);
-  text-decoration: underline;
-}
-
-.consensusBar {
+.facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.375rem 1rem;
-  margin-bottom: 0.75rem;
+  gap: 0.75rem 3rem;
+  margin-bottom: 1.5rem;
 }
 
-.consensusMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1.25rem;
+.facts dt {
+  font-size: var(--t-sm);
+  color: var(--fg-3);
 }
 
-.consensus,
-.pastYearFunding,
-.marketOi {
-  font-size: var(--step--1);
-  color: var(--ink-2);
+.facts dd {
+  font-size: var(--t-lg);
+  font-weight: 600;
 }
 
-.marketOi strong {
-  color: var(--ink);
-  font-weight: 700;
+.facts small {
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--fg-2);
+}
+
+.venues thead th:first-child {
+  padding-left: 2.25rem;
+}
+
+.venues tbody td {
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+.venues tbody tr:hover {
+  background: var(--shade);
+}
+
+.venues tbody tr[data-selected="true"] {
+  background: var(--select);
+}
+
+.venues tbody td:last-child,
+.venues thead th:last-child {
+  padding-right: 0.75rem;
+}
+
+/* The whole row is the target: the label's hit area is stretched over it. */
+.venues tbody tr {
+  position: relative;
 }
 
 .pick {
-  position: relative;
-  display: inline-grid;
-  grid-template-columns: 1rem 1fr;
+  display: flex;
   align-items: center;
-  gap: 0.625rem;
-  min-height: 2.25rem;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.375rem 0 0.375rem 0.75rem;
+  line-height: 1.3;
   cursor: pointer;
+}
+
+.pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .pick input {
-  position: absolute;
-  inset: -0.375rem 0;
-  width: 100%;
-  height: calc(100% + 0.75rem);
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
   margin: 0;
-  opacity: 0;
-  cursor: pointer;
+  accent-color: var(--short);
 }
 
-.dot {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid var(--edge);
-  border-radius: 50%;
-  background: var(--paper);
+.pick strong {
+  font-weight: 600;
 }
 
-.pick input:checked + .dot {
-  border-color: var(--accent);
-  background: radial-gradient(circle, var(--accent) 0 3.5px, transparent 4.5px);
+.contract,
+.narrow {
+  display: block;
+  font-size: var(--t-sm);
+  color: var(--fg-3);
 }
 
-.pick:has(input:focus-visible) .dot {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.name {
-  font-weight: 650;
-  color: var(--ink);
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.125rem 0;
-}
-
-.contract {
-  flex-basis: 100%;
-  font-size: var(--step--2);
-  font-weight: 500;
-  color: var(--ink-3);
-}
-
-.intervalCell {
-  color: var(--ink-3);
-  font-size: var(--step--2);
-}
-
-.netCell {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.intervalShort,
-.netMobileLabel {
+.narrow {
   display: none;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin-top: 0.375rem;
+  align-items: center;
+  gap: 0 1.75rem;
+  margin-top: 0.5rem;
 }
 
-@media (max-width: 900px), (pointer: coarse) {
-  .attrTop a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-  }
-
-  .pick {
-    min-height: var(--tap);
-    min-width: var(--tap);
-    width: 100%;
-  }
-
-  .pick input {
-    inset: 0;
-    height: 100%;
-    min-height: var(--tap);
-  }
+.actions > a {
+  margin-left: auto;
 }
 
 @media (max-width: 699px) {
-  .consensusBar {
-    margin-bottom: 0.5rem;
+  .facts {
+    gap: 0.75rem 1.75rem;
   }
 
-  .consensusMeta {
-    gap: 0.1rem 1rem;
-  }
-
-  .venueTable.venueTable,
-  .venueTable.venueTable tbody {
+  .narrow {
     display: block;
-    width: 100%;
   }
 
-  .venueTable.venueTable thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .pick {
+    padding-left: 0.375rem;
+    gap: 0.625rem;
   }
 
-  .venueTable.venueTable tbody tr {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    align-items: center;
-    gap: 0.1rem 0.5rem;
-    padding: 0.125rem 0.625rem 0.375rem;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .venueTable.venueTable tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .venueTable.venueTable tbody tr[data-selected="true"] {
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-
-  .venueTable.venueTable tbody td,
-  .venueTable.venueTable tbody td:first-child,
-  .venueTable.venueTable tbody td:last-child {
-    display: block;
-    padding: 0;
-    border: 0;
-    border-bottom: 0;
-    min-width: 0;
-    text-align: left;
-  }
-
-  .venueTable.venueTable th.deskOnly,
-  .venueTable.venueTable td.deskOnly {
-    display: none;
-  }
-
-  .venueTable.venueTable tbody tr[data-selected="true"] td:first-child {
-    box-shadow: none;
-    padding-left: 0;
-  }
-
-  .venueTable.venueTable tbody td.cellMarket {
-    grid-column: 1 / 3;
-    grid-row: 1;
-  }
-
-  .venueTable.venueTable tbody td.cellNet {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-    text-align: right;
-    font-size: var(--step-0);
-    color: var(--accent);
-    white-space: nowrap;
-  }
-
-  .netMobileLabel {
-    display: inline;
-    font-size: var(--step--2);
-    font-weight: 500;
-    color: var(--ink-3);
-  }
-
-  .venueTable.venueTable tbody td.cellFunding {
-    grid-column: 1;
-    grid-row: 2;
-    padding-left: 1.625rem;
-    font-size: var(--step--2);
-  }
-
-  .venueTable.venueTable tbody td.cellFunding::after {
-    content: " APR";
-    color: var(--ink-3);
-    font-weight: 500;
-  }
-
-  .venueTable.venueTable tbody td.cellInterval {
-    grid-column: 2;
-    grid-row: 2;
-    font-size: var(--step--2);
-    white-space: nowrap;
-  }
-
-  .intervalFull {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .intervalShort {
-    display: inline;
-  }
-
-  .venueTable.venueTable tbody td.cellOi {
-    grid-column: 3;
-    grid-row: 2;
-    justify-self: end;
-    text-align: right;
-    font-size: var(--step--2);
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-
-  .venueTable.venueTable tbody td.cellOi::before {
-    content: "OI ";
-    color: var(--ink-3);
-    font-weight: 500;
+  .venues thead th:first-child {
+    padding-left: 1.875rem;
   }
 }

@@ -1,155 +1,18 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId } from "react";
 import type { AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
-import { formulaFigure } from "./context";
-import { How } from "./How";
 import styles from "./Bands.module.css";
-import { dateLabel, money, percent, percentSigned, plain } from "./fmt";
+import { formulaFigure } from "./context";
+import { dateLabel, money, moneyCompact, monthYear, percent, percentSigned, plain } from "./fmt";
+import { How } from "./How";
+import { LineChart } from "./LineChart";
 import shared from "./shared.module.css";
-import { useWidth } from "./useWidth";
 
 const SELECTABLE = new Set([0.02, 0.05, 0.1]);
 
 function bandName(b: number | null): string {
-  return b === null ? "Never rebalance" : `${percent(b * 100, 0)} band`;
-}
-
-function useCompactSparkline(): boolean {
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 699px)");
-    const update = () => setCompact(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return compact;
-}
-
-function CurveCard({
-  curve,
-  row,
-  yMin,
-  yMax,
-  selected,
-  selectable,
-  compact,
-  onPick,
-}: {
-  curve: DeskModel["bands"]["curves"][number];
-  row: DeskModel["bands"]["rows"][number] | undefined;
-  yMin: number;
-  yMax: number;
-  selected: boolean;
-  selectable: boolean;
-  compact: boolean;
-  onPick: () => void;
-}) {
-  const [ref, width] = useWidth<HTMLDivElement>(160);
-  const W = Math.max(120, width);
-  const H = compact ? 36 : 76;
-  const pts = curve.points;
-  const x = (i: number) => 4 + (i / Math.max(1, pts.length - 1)) * (W - 8);
-  const padY = compact ? 4 : 8;
-  const y = (v: number) => padY + (1 - (v - yMin) / (yMax - yMin || 1)) * (H - padY * 2);
-  const d = pts
-    .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.equity).toFixed(1)}`)
-    .join(" ");
-  const first = pts[0]?.equity ?? 0;
-  const last = pts[pts.length - 1]?.equity ?? 0;
-
-  const body = (
-    <>
-      <div className={styles.curveTop}>
-        <span className={styles.curveTitleWrap}>
-          {selectable ? <span className={styles.cardRadio} aria-hidden="true" /> : null}
-          <span className={styles.curveTitle}>{bandName(curve.bandPct)}</span>
-          {selected ? <span className={styles.activeTag}>Active</span> : null}
-        </span>
-        <span className={styles.curveHeadRight}>
-          <span className={styles.curveEnd}>{money(last)}</span>
-          {row ? (
-            <span className={row.annualizedReturnPct >= 0 ? styles.curveRetPos : styles.curveRetNeg}>
-              {percentSigned(row.annualizedReturnPct, 1)}/yr
-            </span>
-          ) : null}
-        </span>
-      </div>
-      <div ref={ref} className={styles.curveWell}>
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          width={W}
-          height={H}
-          className={styles.curveSvg}
-          role="img"
-          aria-label={`${bandName(curve.bandPct)} equity from ${money(first)} to ${money(last)}`}
-        >
-          <line x1={4} x2={W - 4} y1={y(first)} y2={y(first)} className={styles.start} />
-          <path d={d} className={selected ? styles.lineSel : styles.line} />
-          <circle
-            cx={x(pts.length - 1)}
-            cy={y(last)}
-            r={3.5}
-            className={selected ? styles.dotSel : styles.dot}
-          />
-        </svg>
-      </div>
-      <div className={styles.curveFoot}>
-        <span className={styles.curveEnd}>{money(last)}</span>
-        {row ? (
-          <span className={row.annualizedReturnPct >= 0 ? styles.curveRetPos : styles.curveRetNeg}>
-            {percentSigned(row.annualizedReturnPct, 1)}/yr
-          </span>
-        ) : null}
-      </div>
-      {row ? (
-        <dl className={styles.mobileMetrics}>
-          <div>
-            <dt>Rebal</dt>
-            <dd>{plain(row.rebalances, 0)}</dd>
-          </div>
-          <div>
-            <dt>Cost</dt>
-            <dd>{money(row.costUsd)}</dd>
-          </div>
-          <div>
-            <dt>Ex-fund</dt>
-            <dd>{percentSigned(row.annualizedReturnExFundingPct, 1)}</dd>
-          </div>
-          <div>
-            <dt>Track</dt>
-            <dd>{percent(row.trackingErrorDailyPct, 2)}</dd>
-          </div>
-          <div>
-            <dt>Max DD</dt>
-            <dd className={shared.neg}>{percent(row.maxDrawdownPct, 1)}</dd>
-          </div>
-        </dl>
-      ) : null}
-    </>
-  );
-
-  if (selectable) {
-    return (
-      <button
-        type="button"
-        className={styles.curveCard}
-        data-selected={selected}
-        data-selectable="true"
-        aria-pressed={selected}
-        onClick={onPick}
-      >
-        {body}
-      </button>
-    );
-  }
-
-  return (
-    <div className={styles.curveCard} data-selected={false} data-selectable="false">
-      {body}
-    </div>
-  );
+  return b === null ? "Never" : `${percent(b * 100, 0)} drift`;
 }
 
 export function Bands({
@@ -166,44 +29,28 @@ export function Bands({
   onRetry: () => void;
 }) {
   const uid = useId();
-  const compact = useCompactSparkline();
-  const b = model.bands;
-  const hasRows = b.rows.length > 0;
-
-  const domain = useMemo(() => {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const c of b.curves) {
-      for (const p of c.points) {
-        lo = Math.min(lo, p.equity);
-        hi = Math.max(hi, p.equity);
-      }
-    }
-    return { lo: lo === Infinity ? 0 : lo, hi: hi === -Infinity ? 1 : hi };
-  }, [b.curves]);
-
+  const { params, rows, curves } = model.bands;
+  const isPicked = (b: number | null) => b !== null && Math.abs(b - inputs.bandPct) < 1e-9;
+  const points = curves[0]?.points ?? [];
   const funding = (["SOL", "ETH", "BTC"] as AssetSymbol[])
-    .map((a) => `${a} ${percentSigned(b.params.fundingAprByAsset[a], 1)}`)
+    .map((a) => `${a} ${percentSigned(params.fundingAprByAsset[a], 1)}`)
     .join(", ");
+  const actual = params.fundingAssumption === "actual";
 
   return (
-    <section id="bands" className={shared.card} aria-labelledby={`${uid}-h`}>
-      <div className={shared.cardHead}>
-        <h2 id={`${uid}-h`} className={shared.h2}>
-          Rebalance bands
-        </h2>
-        <span className={styles.daysBadge}>{plain(b.params.days, 0)}d replay</span>
-      </div>
+    <section aria-labelledby={`${uid}-h`}>
+      <h2 id={`${uid}-h`} className={shared.h2}>
+        When to rebalance
+      </h2>
       <p className={shared.lede}>
-        How far the hedge may drift before trading back to target. Tighter bands hold tighter delta
-        and pay slightly more execution cost. Selecting a band updates the rebalance drag in your
-        yield breakdown.
+        JLP's mix shifts every day, so the shorts drift off target. Trade back too often and you pay
+        for it. Wait too long and you carry risk. Pick how far it may drift.
       </p>
 
-      {!model.meta.available.history || failed || !hasRows ? (
-        <div className={shared.error} role="alert">
+      {!model.meta.available.history || failed || rows.length === 0 ? (
+        <div className={`${shared.error} ${styles.gap}`} role="alert">
           <span>
-            <strong>The band backtest is not available.</strong>{" "}
+            <strong>The rebalance backtest is not available.</strong>{" "}
             {failed ?? "It needs the price and fee history."}
           </span>
           <button type="button" className={shared.buttonQuiet} onClick={onRetry}>
@@ -212,91 +59,60 @@ export function Bands({
         </div>
       ) : (
         <>
-          <div className={styles.curves}>
-            {b.curves.map((c) => {
-              const row = b.rows.find((r) => r.bandPct === c.bandPct);
-              const canPick = c.bandPct !== null && SELECTABLE.has(c.bandPct);
-              const selected = c.bandPct !== null && Math.abs(c.bandPct - inputs.bandPct) < 1e-9;
-              return (
-                <CurveCard
-                  key={String(c.bandPct)}
-                  curve={c}
-                  row={row}
-                  yMin={domain.lo}
-                  yMax={domain.hi}
-                  selected={selected}
-                  selectable={canPick}
-                  compact={compact}
-                  onPick={() => {
-                    if (c.bandPct !== null) onChange({ bandPct: c.bandPct });
-                  }}
-                />
-              );
-            })}
-          </div>
-
-          <div
-            className={`${shared.tableWrap} ${styles.tableDesktop}`}
-            role="radiogroup"
-            aria-label="Rebalance band"
-          >
-            <table className={`${shared.table} ${shared.stack}`}>
+          <div role="radiogroup" aria-label="Rebalance band" className={styles.gap}>
+            <table className={`${shared.table} ${styles.bands}`}>
               <caption className={shared.srOnly}>Backtest of each rebalance band</caption>
               <thead>
                 <tr>
-                  <th scope="col">Band</th>
-                  <th scope="col">Rebalances</th>
+                  <th scope="col">Rebalance at</th>
+                  <th scope="col" className={shared.wideOnly}>
+                    Trades
+                  </th>
                   <th scope="col">Cost</th>
                   <th scope="col">Return a year</th>
-                  <th scope="col">Ex-funding</th>
-                  <th scope="col">Daily tracking</th>
-                  <th scope="col">Max drawdown</th>
+                  <th scope="col" className={shared.wideOnly}>
+                    Without funding
+                  </th>
+                  <th scope="col" className={shared.wideOnly}>
+                    Daily drift
+                  </th>
+                  <th scope="col">Worst fall</th>
                 </tr>
               </thead>
               <tbody>
-                {b.rows.map((r) => {
-                  const rid = `${uid}-${r.bandPct ?? "never"}`;
-                  const canPick = r.bandPct !== null && SELECTABLE.has(r.bandPct);
+                {rows.map((r) => {
+                  const { bandPct } = r;
+                  const rid = `${uid}-${bandPct ?? "never"}`;
                   return (
-                    <tr key={String(r.bandPct)} data-selected={r.isSelected}>
-                      <td data-primary="true">
-                        {canPick ? (
+                    <tr key={String(bandPct)} data-selected={r.isSelected}>
+                      <td>
+                        {bandPct !== null && SELECTABLE.has(bandPct) ? (
                           <label className={styles.pick} htmlFor={rid}>
                             <input
                               id={rid}
                               type="radio"
                               name={`${uid}-band`}
                               checked={r.isSelected}
-                              onChange={() => onChange({ bandPct: r.bandPct as number })}
+                              onChange={() => onChange({ bandPct })}
                             />
-                            <span className={styles.radio} aria-hidden="true" />
-                            <span className={styles.bandName}>{bandName(r.bandPct)}</span>
+                            {bandName(bandPct)}
                           </label>
                         ) : (
-                          <span className={styles.bandNameMuted}>{bandName(r.bandPct)}</span>
+                          <span className={styles.pick}>{bandName(bandPct)}</span>
                         )}
                       </td>
-                      <td data-label="Rebalances" className={shared.num}>
-                        {plain(r.rebalances, 0)}
-                      </td>
-                      <td data-label="Cost" className={shared.num}>
-                        {money(r.costUsd)}
-                      </td>
+                      <td className={shared.wideOnly}>{plain(r.rebalances, 0)}</td>
+                      <td>{money(r.costUsd)}</td>
                       <td
-                        data-label="Return a year"
-                        className={`${shared.num} ${r.annualizedReturnPct >= 0 ? shared.pos : shared.neg}`}
+                        className={`${shared.strong} ${r.annualizedReturnPct < 0 ? shared.neg : ""}`}
                       >
                         {percentSigned(r.annualizedReturnPct, 1)}
                       </td>
-                      <td data-label="Ex-funding" className={shared.num}>
+                      <td className={shared.wideOnly}>
                         {percentSigned(r.annualizedReturnExFundingPct, 1)}
                       </td>
-                      <td data-label="Daily tracking" className={shared.num}>
-                        {percent(r.trackingErrorDailyPct, 2)}
-                      </td>
-                      <td data-label="Max drawdown" className={`${shared.num} ${shared.neg}`}>
-                        {percent(r.maxDrawdownPct, 1)}
-                      </td>
+                      <td className={shared.wideOnly}>{percent(r.trackingErrorDailyPct, 2)}</td>
+                      <td>{percent(r.maxDrawdownPct, 1)}</td>
                     </tr>
                   );
                 })}
@@ -304,37 +120,46 @@ export function Bands({
             </table>
           </div>
 
+          {points.length > 1 && (
+            <LineChart
+              title={`Hedged position value over ${params.days} days for each rebalance band`}
+              lines={curves.map((c) => ({
+                key: String(c.bandPct),
+                label: bandName(c.bandPct),
+                color: isPicked(c.bandPct) ? "var(--short)" : "var(--edge)",
+                main: isPicked(c.bandPct),
+                dashed: c.bandPct === null,
+                values: c.points.map((p) => p.equity),
+              }))}
+              pointLabels={points.map((p) => dateLabel(p.date))}
+              tickLabels={points.map((p) => monthYear(p.date))}
+              format={(v) => money(v)}
+              formatTick={(v) => moneyCompact(v)}
+            />
+          )}
+
           <p className={shared.note}>
-            {b.params.fundingAssumption === "actual" ? (
+            {actual ? (
               <>
-                Replayed from {dateLabel(b.params.startDate)} to {dateLabel(b.params.endDate)} with
-                actual daily Hyperliquid funding ({funding} annualised over this window) and rolling
-                betas fitted only on prices known the day before, because historic onchain deltas
-                are not available.{" "}
-                <How
-                  figure={formulaFigure(model, "band_backtest", [
-                    "cg-market-chart",
-                    "defillama-lp-revenue",
-                    "hyperliquid-funding",
-                  ])}
-                  label="the band backtest"
-                />
+                Replayed from {dateLabel(params.startDate)} to {dateLabel(params.endDate)} with
+                actual daily Hyperliquid funding ({funding} a year over this window). Past onchain
+                exposure is not available, so each day's hedge uses betas fitted only on prices
+                known the day before.{" "}
               </>
             ) : (
               <>
-                Funding history did not load, so funding is assumed constant in the backtest, held
-                at the consensus rate for each asset: {funding} a year. Real funding moves, so read
-                the return columns as a comparison between bands, not a forecast.{" "}
-                <How
-                  figure={formulaFigure(model, "band_backtest", [
-                    "cg-market-chart",
-                    "defillama-lp-revenue",
-                    "cg-derivatives",
-                  ])}
-                  label="the band backtest"
-                />
+                Funding history did not load, so funding is assumed constant at today's consensus:{" "}
+                {funding} a year. Compare the bands with each other, not as a forecast.{" "}
               </>
             )}
+            <How
+              figure={formulaFigure(model, "band_backtest", [
+                "cg-market-chart",
+                "defillama-lp-revenue",
+                actual ? "hyperliquid-funding" : "cg-derivatives",
+              ])}
+              label="the band backtest"
+            />
           </p>
         </>
       )}

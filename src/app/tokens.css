@@ -1,138 +1,94 @@
 /*
- * Design tokens for the JLPHedge Solana DeFi Risk & Hedge Desk.
- * Default (:root) is dark-native obsidian-navy with Jupiter Lime, Electric Cyan,
- * Warm Amber, and Coral Rose semantic signals.
- * An optional high-contrast light override is provided under :root[data-theme="light"].
- * Every text and graphic pair below is verified by test/ui/contrast.test.ts.
+ * JLPHedge colour and type tokens.
+ * Two surfaces: cobalt, where you build the hedge, and white, where you read the data.
+ * Orange is always what JLP exposes you to. The hedge is white on cobalt and cobalt on white.
+ * Every pair that carries text or a mark is checked by test/ui/contrast.test.ts.
  */
 :root {
-  color-scheme: dark;
-
-  --paper: #0b0f17;
-  --paper-2: #121923;
-  --surface-hover: #1a2433;
-  --field: #0d131d;
-  --rule: #223042;
-  --edge: #627894;
-
-  --ink: #f1f5f9;
-  --ink-2: #c2cfdf;
-  --ink-3: #8f9fb5;
-
-  --accent: #c7f284;
-  --accent-on: #0b0f17;
-  --fees: #c7f284;
-  --fees-ink: #c7f284;
-
-  --hedge: #38bdf8;
-  --hedge-on: #0b0f17;
-  --exposure: #f59e0b;
-  --exposure-ink: #fbbf24;
-  --residual: #fb7185;
-  --bad: #fb7185;
-  --naive: #94a3b8;
-
-  --focus: #c7f284;
-  --badge-bg: #182232;
-  --badge-ink: #f1f5f9;
-
-  /* Mirrored balance band asset fills and guaranteed-AA on-fill inks. */
-  --exp-sol: #f59e0b;
-  --exp-sol-on: #0b0f17;
-  --exp-eth: #d97706;
-  --exp-eth-on: #0b0f17;
-  --exp-btc: #92400e;
-  --exp-btc-on: #f8fafc;
-
-  --sh-sol: #38bdf8;
-  --sh-sol-on: #0b0f17;
-  --sh-eth: #2dd4bf;
-  --sh-eth-on: #0b0f17;
-  --sh-btc: #0369a1;
-  --sh-btc-on: #f8fafc;
-
-  /* Subtle semantic surface tints for dark cards and pills. */
-  --accent-soft: rgba(199, 242, 132, 0.11);
-  --accent-border: rgba(199, 242, 132, 0.34);
-  --hedge-soft: rgba(56, 189, 248, 0.12);
-  --hedge-border: rgba(56, 189, 248, 0.34);
-  --exposure-soft: rgba(245, 158, 11, 0.12);
-  --exposure-border: rgba(245, 158, 11, 0.34);
-  --bad-soft: rgba(251, 113, 133, 0.13);
-  --bad-border: rgba(251, 113, 133, 0.36);
-
-  --font-sans: var(--font-grotesk), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-num: var(--font-sans);
-
-  --step--2: 0.75rem;
-  --step--1: 0.8125rem;
-  --step-0: 0.9375rem;
-  --step-1: 1.0625rem;
-  --step-2: 1.25rem;
-  --step-3: 1.625rem;
-  --step-4: 2.25rem;
-
-  --gap: 1rem;
-  --gap-lg: 1.25rem;
-  --gap-xl: 1.5rem;
-  --tap: 2.75rem;
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --draw: 380ms;
-}
-
-:root[data-theme="light"] {
   color-scheme: light;
 
-  --paper: #f2f5f9;
-  --paper-2: #ffffff;
-  --surface-hover: #e7edf5;
-  --field: #f7f9fc;
-  --rule: #d0dae6;
-  --edge: #64748b;
+  /* Cobalt surface */
+  --cobalt: #1233b4;
+  --cobalt-deep: #0c248a;
+  --cobalt-line: #4460cf;
+  --cobalt-edge: #93a5ee;
+  --on-cobalt: #ffffff;
+  --on-cobalt-2: #ccd6ff;
+  --long-cobalt: #ff9433;
+  --short-cobalt: #ffffff;
+  --gap-cobalt: #ffb3c0;
 
-  --ink: #0f172a;
-  --ink-2: #334155;
-  --ink-3: #475569;
+  /* White surface */
+  --paper: #ffffff;
+  --shade: #f1f4fc;
+  --select: #e3e9fd;
+  --rule: #d6dcee;
+  --edge: #6f7a9e;
+  --ink: #0b1238;
+  --ink-2: #3c4569;
+  --ink-3: #5a6387;
+  --long: #d95b00;
+  --long-ink: #a84300;
+  --short: #1233b4;
+  --gain: #0a7346;
+  --loss: #c3143f;
 
-  --accent: #3f6212;
-  --accent-on: #ffffff;
-  --fees: #15803d;
-  --fees-ink: #166534;
+  /* Return-history series beside --long and --ink. Checked for colour-blind separation. */
+  --fees: #2468e8;
+  --rest: #b0208f;
 
-  --hedge: #0369a1;
-  --hedge-on: #ffffff;
-  --exposure: #b45309;
-  --exposure-ink: #92400e;
-  --residual: #be123c;
-  --bad: #be123c;
-  --naive: #475569;
+  --font: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+  --t-xs: 0.75rem;
+  --t-sm: 0.8125rem;
+  --t-md: 0.9375rem;
+  --t-lg: 1.125rem;
+  --t-xl: 1.5rem;
 
-  --focus: #0369a1;
-  --badge-bg: #0f172a;
-  --badge-ink: #f8fafc;
+  --tap: 2.75rem;
+  --pad: 2rem;
+  --corner: 4px;
+  --move: 360ms;
+}
 
-  --exp-sol: #b45309;
-  --exp-sol-on: #ffffff;
-  --exp-eth: #d97706;
-  --exp-eth-on: #0f172a;
-  --exp-btc: #f59e0b;
-  --exp-btc-on: #0f172a;
+@media (max-width: 1099px) {
+  :root {
+    --pad: 1.25rem;
+  }
+}
 
-  --sh-sol: #0369a1;
-  --sh-sol-on: #ffffff;
-  --sh-eth: #0d9488;
-  --sh-eth-on: #ffffff;
-  --sh-btc: #38bdf8;
-  --sh-btc-on: #0f172a;
+@media (max-width: 599px) {
+  :root {
+    --pad: 1rem;
+  }
+}
 
-  --accent-soft: rgba(63, 98, 18, 0.09);
-  --accent-border: rgba(63, 98, 18, 0.3);
-  --hedge-soft: rgba(3, 105, 161, 0.09);
-  --hedge-border: rgba(3, 105, 161, 0.3);
-  --exposure-soft: rgba(180, 83, 9, 0.09);
-  --exposure-border: rgba(180, 83, 9, 0.3);
-  --bad-soft: rgba(190, 18, 60, 0.09);
-  --bad-border: rgba(190, 18, 60, 0.3);
+/* What a component reads, so the same control works on either surface. */
+:root,
+[data-surface="paper"] {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-2: var(--ink-2);
+  --fg-3: var(--ink-3);
+  --line: var(--rule);
+  --line-strong: var(--edge);
+  --field: var(--paper);
+  --up: var(--gain);
+  --down: var(--loss);
+  --main: var(--cobalt);
+  --main-on: var(--paper);
+}
+
+[data-surface="cobalt"] {
+  --bg: var(--cobalt);
+  --fg: var(--on-cobalt);
+  --fg-2: var(--on-cobalt-2);
+  --fg-3: var(--on-cobalt-2);
+  --line: var(--cobalt-line);
+  --line-strong: var(--cobalt-edge);
+  --field: var(--cobalt-deep);
+  --up: var(--on-cobalt);
+  --down: var(--gap-cobalt);
+  --main: var(--on-cobalt);
+  --main-on: var(--cobalt-deep);
+  color: var(--fg);
 }

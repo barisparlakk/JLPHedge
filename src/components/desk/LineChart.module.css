@@ -1,0 +1,80 @@
+.figure {
+  position: relative;
+  margin-block: 1.5rem;
+}
+
+.plot {
+  position: relative;
+}
+
+.plot svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+}
+
+.grid {
+  stroke: var(--rule);
+}
+
+.zero {
+  stroke: var(--ink);
+}
+
+.tick {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
+.end,
+.endMain {
+  fill: var(--ink);
+  font-size: 13px;
+}
+
+.endMain {
+  font-weight: 650;
+}
+
+.cross {
+  stroke: var(--ink-3);
+}
+
+.dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.tip {
+  position: absolute;
+  top: 0;
+  min-width: 11rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--corner);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.tip p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tip p:first-child {
+  font-weight: 600;
+}
+
+.tip i {
+  width: 0.75rem;
+  height: 0.75rem;
+  outline: 1px solid var(--paper);
+}
+
+.tip strong {
+  margin-left: auto;
+  font-weight: 600;
+}

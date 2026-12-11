@@ -10,18 +10,18 @@ It places no trades and holds no funds. Built from scratch during the hackathon:
 
 ## Screenshots
 
-![The desk: net yield, the balance between exposure and shorts, and the position panel](docs/screenshots/desk.png)
+![The desk: the trade in one sentence, the hedge book, what it earned, and the order form](docs/screenshots/desk.png)
 
-![Net yield line by line, venue funding and the hedge ticket](docs/screenshots/venues.png)
+![Where to short: funding, basis and open interest per venue](docs/screenshots/venues.png)
 
-![Getting out: position size against JLP's DEX liquidity](docs/screenshots/exit.png)
+![Past returns: JLP split into prices, fees and traders](docs/screenshots/returns.png)
 
 <img src="docs/screenshots/mobile.png" alt="The desk on a phone" width="300">
 
 ## What it does
 
 - **Real exposure.** Decodes the Jupiter Perps Pool and Custody accounts on mainnet and computes net delta per asset: tokens owned, minus tokens locked for traders, plus the pool's side of open shorts.
-- **Hedge ticket.** Short sizes for SOL, ETH and BTC for any JLP amount, hedge ratio and leverage, next to what a pool-weight hedge would have told you to do.
+- **The hedge book.** What JLP leaves you long on one side, the short that offsets it on the other. Short sizes for SOL, ETH and BTC for any JLP amount, hedge ratio and leverage, next to what a pool-weight hedge would have told you to do.
 - **Where to short.** Funding, basis and open interest across perp venues, with the net yield of the whole position if you used each one.
 - **Net yield, line by line.** Fees, funding, trading cost and the margin you lock up, with past-year Hyperliquid funding shown beside today's rate. The current rate sits beside a replay of the same hedge over the past year using real daily funding and no look-ahead, so a good month doesn't pass for a forecast.
 - **Where JLP's return came from.** Daily returns split into the SOL/ETH/BTC basket, fees, and the rest (mostly traders winning or losing against the pool).
@@ -30,7 +30,7 @@ It places no trades and holds no funds. Built from scratch during the hackathon:
 - **Getting out.** How your position compares with the depth and daily volume of JLP's DEX pools, and the DEX price against NAV.
 - **Signed policy.** Sign the hedge plan with your wallet for free, and optionally write its hash to Solana devnet as a memo.
 
-Every figure marked "how" opens its formula and its source.
+Any number with a dashed underline opens its formula and its sources.
 
 ## How Coingecko API is used
 
@@ -50,7 +50,7 @@ Coingecko's funding rate is per venue interval and the interval is not in the re
 
 ## How Solana is used
 
-- **Mainnet reads.** One RPC snapshot fetches the Jupiter Perps Pool, its six custodies, their SPL vaults and the JLP mint supply. A small Borsh decoder (`src/lib/jupiter`) reads them directly, with no SDK. The recomputed pool value is checked against the onchain value, and custody balances against the vaults, on the page.
+- **Mainnet reads.** One RPC snapshot fetches the Jupiter Perps Pool, its six custodies, their SPL vaults and the JLP mint supply. A small Borsh decoder (`src/lib/jupiter`) reads them directly, with no SDK. The recomputed pool value is checked against the onchain value, and custody balances against the vaults, in the Checks tab.
 - **Wallet.** Connects any Wallet Standard wallet and reads its JLP balance.
 - **`signMessage`.** Signs the hedge policy. The server verifies the ed25519 signature.
 - **Devnet memo.** Writes `jlphedge:v1:<policy hash>` with the Memo program, so the plan has a timestamp nobody can edit later. It uses free devnet SOL.

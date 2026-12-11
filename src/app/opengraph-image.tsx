@@ -4,43 +4,13 @@ export const alt = "JLPHedge: size the short hedge for your JLP";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const LONG = [
-  { label: "SOL", flex: 72, color: "#f59e0b" },
-  { label: "ETH", flex: 12, color: "#fbbf24" },
-  { label: "BTC", flex: 16, color: "#d97706" },
-];
-const SHORT = [
-  { label: "SOL", flex: 72, color: "#38bdf8" },
-  { label: "ETH", flex: 12, color: "#7dd3fc" },
-  { label: "BTC", flex: 16, color: "#0ea5e9" },
+const ROWS = [
+  { label: "SOL", width: 430 },
+  { label: "ETH", width: 92 },
+  { label: "BTC", width: 126 },
 ];
 
-function Bar({ parts, verb }: { parts: typeof LONG; verb: string }) {
-  return (
-    <div style={{ display: "flex", width: "100%", height: 92, gap: 6 }}>
-      {parts.map((p) => (
-        <div
-          key={p.label}
-          style={{
-            display: "flex",
-            flexGrow: p.flex,
-            flexBasis: 0,
-            alignItems: "center",
-            paddingLeft: 20,
-            borderRadius: 8,
-            background: p.color,
-            color: "#0b0f17",
-            fontSize: 30,
-          }}
-        >
-          {p.label === "SOL" ? `${verb} SOL` : p.label}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Share card: the balance chart without live numbers, so it never goes stale. */
+/** Share card: the hedge book without live numbers, so it never goes stale. */
 export default function OpengraphImage() {
   return new ImageResponse(
     (
@@ -51,24 +21,36 @@ export default function OpengraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "64px 72px",
-          background: "#0b0f17",
-          color: "#f1f5f9",
+          padding: "60px 72px 56px",
+          background: "#1233b4",
+          color: "#ffffff",
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ display: "flex", fontSize: 40, color: "#c7f284" }}>JLPHedge</div>
-          <div style={{ display: "flex", fontSize: 62, lineHeight: 1.1 }}>
-            Size the short hedge for your JLP
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", fontSize: 34, color: "#ccd6ff" }}>JLPHedge</div>
+          <div style={{ display: "flex", fontSize: 64, lineHeight: 1.1 }}>
+            What to short against your JLP, and where
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Bar parts={LONG} verb="Long" />
-          <div style={{ display: "flex", height: 6, borderRadius: 3, background: "#c7f284" }} />
-          <Bar parts={SHORT} verb="Short" />
-        </div>
-        <div style={{ display: "flex", fontSize: 28, color: "#a3b1c6" }}>
-          Exposure read from Jupiter Perps onchain. Funding compared across venues.
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", fontSize: 26, color: "#ccd6ff" }}>
+            <div style={{ display: "flex", width: 458, justifyContent: "flex-end" }}>
+              JLP leaves you long
+            </div>
+            <div style={{ display: "flex", width: 140 }} />
+            <div style={{ display: "flex" }}>You short</div>
+          </div>
+          {ROWS.map((r) => (
+            <div key={r.label} style={{ display: "flex", alignItems: "center", height: 60 }}>
+              <div style={{ display: "flex", width: 458, height: 60, justifyContent: "flex-end" }}>
+                <div style={{ width: r.width, height: 60, background: "#ff9433" }} />
+              </div>
+              <div style={{ display: "flex", width: 140, justifyContent: "center", fontSize: 30 }}>
+                {r.label}
+              </div>
+              <div style={{ width: r.width, height: 60, background: "#ffffff" }} />
+            </div>
+          ))}
         </div>
       </div>
     ),

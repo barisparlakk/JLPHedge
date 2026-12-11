@@ -1,25 +1,56 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { buildDeskModel, DEFAULT_INPUTS, type DeskInputs, type DeskModel } from "../../lib/desk";
-import { Balance } from "./Balance";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  buildDeskModel,
+  DEFAULT_INPUTS,
+  type AssetSymbol,
+  type DeskInputs,
+  type DeskModel,
+} from "../../lib/desk";
 import { Bands } from "./Bands";
+import { Book, reasonSentence, tradeSentence } from "./Book";
 import { ModelContext } from "./context";
 import styles from "./Desk.module.css";
 import { Exit } from "./Exit";
 import { Header } from "./Header";
 import { History } from "./History";
 import { Methods } from "./Methods";
-import { Orders } from "./Orders";
-import { PositionPanel, type PositionSource } from "./PositionPanel";
+import { Outcome } from "./Outcome";
+import { Rail, type PositionSource } from "./Rail";
 import shared from "./shared.module.css";
 import { Shocks } from "./Shocks";
-import { SignButton, SignDetail, Ticket, useSigner } from "./Ticket";
+import { SignButton, SignDetail, useSigner } from "./Sign";
+import { Tabs } from "./Tabs";
 import { useDeskData } from "./useDeskData";
 import { Venues } from "./Venues";
-import { YieldHero } from "./Yield";
+import { Yield } from "./Yield";
 
 type Built = { model: DeskModel } | { error: string };
+
+const TABS = [
+  { id: "venues", label: "Where to short" },
+  { id: "yield", label: "Net yield" },
+  { id: "history", label: "Past returns" },
+  { id: "bands", label: "Rebalancing" },
+  { id: "shocks", label: "If prices move" },
+  { id: "exit", label: "Getting out" },
+  { id: "checks", label: "Checks" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+function isTab(id: string): id is TabId {
+  return TABS.some((t) => t.id === id);
+}
 
 function Provide({ model, children }: { model: DeskModel | null; children: ReactNode }) {
   return model ? (
@@ -29,55 +60,21 @@ function Provide({ model, children }: { model: DeskModel | null; children: React
   );
 }
 
-function Skeleton() {
-  return (
-    <div className={styles.skelWrap} aria-busy="true" aria-label="Loading the desk">
-      <div className={styles.skelKpis}>
-        <div className={styles.skel} style={{ height: "6.5rem" }} />
-        <div className={styles.skel} style={{ height: "6.5rem" }} />
-        <div className={styles.skel} style={{ height: "6.5rem" }} />
-        <div className={styles.skel} style={{ height: "6.5rem" }} />
-        <div className={styles.skel} style={{ height: "6.5rem" }} />
-      </div>
-      <div className={styles.workspace}>
-        <div className={styles.leftCol}>
-          <div className={styles.skel} style={{ height: "22rem" }} />
-          <div className={styles.skel} style={{ height: "16rem" }} />
-        </div>
-        <div className={styles.rightCol}>
-          <div className={styles.skel} style={{ height: "34rem" }} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The right-hand Hedge Ticket & Policy Builder card. */
-function Controls({
-  model,
-  inputs,
-  onChange,
-  source,
-  onSourceChange,
-}: {
+function Controls(props: {
   model: DeskModel;
   inputs: DeskInputs;
   onChange: (p: Partial<DeskInputs>) => void;
   source: PositionSource;
   onSourceChange: (s: PositionSource) => void;
+  onConnect: () => void;
 }) {
-  const signer = useSigner(model, inputs);
+  const { onConnect, ...form } = props;
+  const signer = useSigner(props.model, props.inputs);
   return (
-    <PositionPanel
-      model={model}
-      inputs={inputs}
-      onChange={onChange}
-      source={source}
-      onSourceChange={onSourceChange}
-      ordersSlot={<Orders model={model} inputs={inputs} embedded />}
-      signAction={<SignButton s={signer} />}
-      signDetail={<SignDetail s={signer} />}
-    />
+    <Rail {...form}>
+      <SignButton s={signer} onConnect={onConnect} />
+      <SignDetail s={signer} />
+    </Rail>
   );
 }
 
@@ -85,7 +82,11 @@ export function Desk() {
   const data = useDeskData();
   const [inputs, setInputs] = useState<DeskInputs>(DEFAULT_INPUTS);
   const [source, setSource] = useState<PositionSource>("amount");
-  const rightColRef = useRef<HTMLElement>(null);
+  const [tab, setTab] = useState<TabId>("venues");
+  const [venueAsset, setVenueAsset] = useState<AssetSymbol>("SOL");
+  const [railHeight, setRailHeight] = useState(0);
+  const railRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const patch = useCallback(
     (p: Partial<DeskInputs>) => setInputs((prev) => ({ ...prev, ...p })),
@@ -104,37 +105,95 @@ export function Desk() {
   const model = built && "model" in built ? built.model : null;
   const hasModel = model !== null;
 
+  /* A tab can be linked to, e.g. /#exit. */
   useEffect(() => {
-    const aside = rightColRef.current;
-    if (!aside) return;
-    const header = document.querySelector("header");
-    const sync = () => {
-      const panelH = Math.ceil(aside.getBoundingClientRect().height);
-      if (panelH > 0) aside.style.setProperty("--panel-h", `${panelH}px`);
-      if (header) {
-        const headerH = Math.ceil(header.getBoundingClientRect().height);
-        if (headerH > 0) aside.style.setProperty("--header-h", `${headerH}px`);
-      }
+    const read = () => {
+      const id = window.location.hash.slice(1);
+      if (isTab(id)) setTab(id);
     };
-    sync();
-    const ro = new ResizeObserver(sync);
-    ro.observe(aside);
-    if (header) ro.observe(header);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+
+  const openTab = useCallback((id: TabId) => {
+    setTab(id);
+    window.history.replaceState(null, "", `#${id}`);
+  }, []);
+
+  /* The order form sticks. When it is taller than the window, it sticks by its bottom edge. */
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const ro = new ResizeObserver(() => setRailHeight(Math.ceil(rail.offsetHeight)));
+    ro.observe(rail);
     return () => ro.disconnect();
   }, [hasModel]);
-  const retry = useCallback(
-    (keys?: Parameters<typeof data.reload>[0]) => data.reload(keys),
-    [data],
-  );
 
-  const handleConnectClick = useCallback(() => {
+  const { reload } = data;
+
+  const showWallet = useCallback(() => {
     setSource("wallet");
     const panel = document.getElementById("position-panel");
-    if (panel) {
-      panel.scrollIntoView({ behavior: "smooth", block: "start" });
-      panel.focus({ preventScroll: true });
-    }
+    panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    panel?.focus({ preventScroll: true });
   }, []);
+
+  const showVenues = useCallback(
+    (asset: AssetSymbol) => {
+      setVenueAsset(asset);
+      openTab("venues");
+      tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    [openTab],
+  );
+
+  const panel = (m: DeskModel): ReactNode => {
+    switch (tab) {
+      case "venues":
+        return (
+          <Venues
+            model={m}
+            inputs={inputs}
+            onChange={patch}
+            asset={venueAsset}
+            onAsset={setVenueAsset}
+            failed={data.failed.derivatives}
+            onRetry={() => reload(["derivatives"])}
+          />
+        );
+      case "yield":
+        return <Yield model={m} inputs={inputs} />;
+      case "history":
+        return (
+          <History
+            model={m}
+            inputs={inputs}
+            onChange={patch}
+            failed={data.failed.history}
+            onRetry={() => reload(["history"])}
+          />
+        );
+      case "bands":
+        return (
+          <Bands
+            model={m}
+            inputs={inputs}
+            onChange={patch}
+            failed={data.failed.history}
+            onRetry={() => reload(["history"])}
+          />
+        );
+      case "shocks":
+        return <Shocks model={m} />;
+      case "exit":
+        return (
+          <Exit model={m} failed={data.failed.jlp} onRetry={() => reload(["jlp"])} />
+        );
+      case "checks":
+        return <Methods model={m} />;
+    }
+  };
 
   return (
     <Provide model={model}>
@@ -146,125 +205,98 @@ export function Desk() {
           model={model}
           fetchedAt={data.fetchedAt}
           refreshing={data.refreshing}
-          onRefresh={() => retry()}
-          onConnectClick={handleConnectClick}
+          onRefresh={() => reload()}
+          onConnectClick={showWallet}
         />
 
         <main id="desk" className={styles.main} tabIndex={-1}>
-          {built === null && <Skeleton />}
-
-          {built && "error" in built && (
-            <div className={styles.fatal}>
-              <div className={shared.error} role="alert">
-                <span>
-                  <strong>The pool did not load.</strong> {built.error}. Nothing can be sized
-                  without the pool, so check your connection and try again.
-                </span>
-                <button type="button" className={shared.button} onClick={() => retry()}>
-                  Try again
-                </button>
+          <div className={styles.hero} data-surface="cobalt">
+            {built === null && (
+              <div className={styles.waiting} aria-busy="true">
+                <h1 className={styles.trade}>Reading Jupiter's pool</h1>
+                <p className={styles.reason}>
+                  Decoding what JLP holds on Solana and the funding each venue pays.
+                </p>
+                <div className={styles.loading} aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {model && (
-            <>
-              {model.meta.warnings.length > 0 && (
-                <div className={shared.warnings} role="status">
-                  <strong>Some data is missing, so parts of the desk are limited.</strong>
-                  <ul>
-                    {model.meta.warnings.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                  <div>
-                    <button type="button" className={shared.buttonQuiet} onClick={() => retry()}>
+            {built && "error" in built && (
+              <div className={styles.waiting}>
+                <h1 className={styles.trade}>The pool did not load</h1>
+                <div className={shared.error} role="alert">
+                  <span>
+                    {built.error}. Nothing can be sized without the pool, so check your connection
+                    and try again.
+                  </span>
+                  <button type="button" className={shared.button} onClick={() => reload()}>
+                    Try again
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {model && (
+              <>
+                {model.meta.warnings.length > 0 && (
+                  <div className={shared.warnings} role="status">
+                    <div>
+                      <strong>Some data is missing, so parts of the desk are limited.</strong>
+                      <ul>
+                        {model.meta.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button type="button" className={shared.buttonQuiet} onClick={() => reload()}>
                       Try again
                     </button>
                   </div>
+                )}
+                <div>
+                  <h1 className={styles.trade}>{tradeSentence(model)}</h1>
+                  <p className={styles.reason}>{reasonSentence(model, inputs.hedgeRatio)}</p>
                 </div>
-              )}
+                <Book model={model} onVenue={showVenues} />
+                <Outcome model={model} />
+              </>
+            )}
+          </div>
 
-              <div className={styles.kpiRow}>
-                <YieldHero model={model} />
+          {model && (
+            <aside className={styles.side} data-surface="cobalt" aria-label="Order form">
+              <div
+                ref={railRef}
+                className={styles.stick}
+                style={{ "--rail-h": `${railHeight}px` } as CSSProperties}
+              >
+                <Controls
+                  model={model}
+                  inputs={inputs}
+                  onChange={patch}
+                  source={source}
+                  onSourceChange={setSource}
+                  onConnect={showWallet}
+                />
               </div>
+            </aside>
+          )}
 
-              <div className={styles.workspace}>
-                <div className={styles.leftCol}>
-                  <div className={styles.balanceSlot}>
-                    <Balance model={model} hedgeRatio={inputs.hedgeRatio} />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <Ticket model={model} inputs={inputs} />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <Venues
-                      model={model}
-                      inputs={inputs}
-                      onChange={patch}
-                      failed={data.failed.derivatives}
-                      onRetry={() => retry(["derivatives"])}
-                    />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <History
-                      model={model}
-                      inputs={inputs}
-                      onChange={patch}
-                      failed={data.failed.history}
-                      onRetry={() => retry(["history"])}
-                    />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <Bands
-                      model={model}
-                      inputs={inputs}
-                      onChange={patch}
-                      failed={data.failed.history}
-                      onRetry={() => retry(["history"])}
-                    />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <Shocks model={model} />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <Exit
-                      model={model}
-                      failed={data.failed.jlp}
-                      onRetry={() => retry(["jlp"])}
-                    />
-                  </div>
-                  <div className={styles.analyticsSlot}>
-                    <Methods model={model} />
-                  </div>
-                </div>
-
-                <aside
-                  ref={rightColRef}
-                  className={styles.rightCol}
-                  aria-label="Hedge policy builder"
-                >
-                  <Controls
-                    model={model}
-                    inputs={inputs}
-                    onChange={patch}
-                    source={source}
-                    onSourceChange={setSource}
-                  />
-                </aside>
-              </div>
-            </>
+          {model && (
+            <div ref={tabsRef} className={styles.detail}>
+              <Tabs label="Hedge details" tabs={[...TABS]} value={tab} onChange={openTab}>
+                {panel(model)}
+              </Tabs>
+              <footer className={styles.footer}>
+                JLPHedge sizes hedges. It places no trades and holds no funds. Not financial advice.
+              </footer>
+            </div>
           )}
         </main>
-
-        <footer className={styles.footer}>
-          <div className={styles.footerInner}>
-            <p>
-              JLPHedge sizes hedges and verifies Jupiter JLP custody deltas onchain. It does not
-              place trades or hold funds. Signing a policy is free and moves no funds.
-            </p>
-          </div>
-        </footer>
       </div>
     </Provide>
   );

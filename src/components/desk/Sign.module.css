@@ -1,0 +1,89 @@
+.sign {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sign .signButton {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: var(--t-lg);
+  font-stretch: 108%;
+}
+
+.detail {
+  display: grid;
+  gap: 1rem;
+  font-size: var(--t-sm);
+}
+
+.result {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.good {
+  font-size: var(--t-md);
+  font-weight: 650;
+}
+
+.bad {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.hash {
+  font-stretch: 88%;
+  overflow-wrap: anywhere;
+}
+
+.devnet {
+  border-top: 1px solid var(--line);
+}
+
+.devnet summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.devnet summary::-webkit-details-marker {
+  display: none;
+}
+
+.devnet summary::after {
+  content: "Open";
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.devnet[open] summary::after {
+  content: "Close";
+}
+
+.devnetBody {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
+.address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.buttons > button {
+  flex: 1 1 auto;
+  font-size: var(--t-sm);
+}

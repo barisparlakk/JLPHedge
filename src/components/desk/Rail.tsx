@@ -1,53 +1,53 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { AprSource, AssetSymbol, DeskInputs, DeskModel } from "../../lib/desk";
 import { fetchTopHolders, useJlpBalance, type TopHoldersResponse } from "../../lib/solana-client";
 import { COINGECKO_HREF } from "./context";
 import { money, percent, plain, shortAddress } from "./fmt";
+import { Num } from "./How";
+import { TokenIcon } from "./icons";
 import { NumberField } from "./NumberField";
-import styles from "./PositionPanel.module.css";
+import styles from "./Rail.module.css";
 import shared from "./shared.module.css";
 
 export type PositionSource = "wallet" | "holders" | "amount";
 
 const ASSETS: AssetSymbol[] = ["SOL", "ETH", "BTC"];
 
-const AMOUNT_PRESETS: Array<{ label: string; value: number }> = [
-  { label: "1k", value: 1_000 },
-  { label: "10k", value: 10_000 },
-  { label: "50k", value: 50_000 },
-  { label: "100k", value: 100_000 },
-];
+const RATIO_MAX = 150;
+const RATIO_STOPS = [0, 50, 100, 150];
 
-const RATIO_PRESETS = [0, 50, 100, 125];
-
-const APR_OPTIONS: Array<{ id: AprSource; label: string; detail: string }> = [
+const APR_OPTIONS: Array<{ id: AprSource; label: string; short: string; detail: string }> = [
   {
     id: "trailing_30d",
     label: "Last 30 days",
+    short: "30-day fees",
     detail:
       "Each day's fee revenue over that day's pool size, averaged over the past 30 days and annualised. Our calculation from DeFiLlama and CoinGecko data.",
   },
   {
     id: "trailing_7d",
     label: "Last 7 days",
+    short: "7-day fees",
     detail: "Same calculation over one week. It reacts fast and swings with trading volume.",
   },
   {
     id: "trailing_365d",
     label: "Last 365 days",
+    short: "365-day fees",
     detail: "Same calculation over a full year. Slowest to move, closest to a long-run rate.",
   },
   {
     id: "jupiter_weekly",
     label: "Jupiter's published APR",
+    short: "Jupiter's APR",
     detail: "The weekly figure Jupiter reports itself. Not recalculated here.",
   },
 ];
 
-function AmountWell({
+function Amount({
   inputs,
   onChange,
   model,
@@ -71,23 +71,14 @@ function AmountWell({
   }, [inputs.jlpAmount, focused]);
 
   return (
-    <div className={styles.amountWell}>
-      <div className={styles.wellTop}>
-        <label className={styles.wellLabel} htmlFor={id}>
-          JLP to hedge
-        </label>
-        <span className={styles.wellUsd}>
-          {money(model.position.positionUsd.value)} at {money(model.pool.navUsd.value, 4)} NAV
-        </span>
-      </div>
-      <div className={styles.wellInputRow}>
-        <span className={styles.tokenPill} aria-hidden="true">
-          <span className={styles.tokenDot} />
-          JLP
-        </span>
+    <div className={styles.amount}>
+      <label className={shared.label} htmlFor={id}>
+        JLP to hedge
+      </label>
+      <div className={styles.amountRow}>
         <input
           id={id}
-          className={styles.wellInput}
+          className={styles.amountInput}
           type="text"
           inputMode="decimal"
           autoComplete="off"
@@ -120,23 +111,12 @@ function AmountWell({
             setDraft(plain(clamped, Number.isInteger(clamped) ? 0 : 2));
           }}
         />
+        <span aria-hidden="true">JLP</span>
       </div>
-      <div className={styles.presets} role="group" aria-label="Quick JLP amounts">
-        {AMOUNT_PRESETS.map((p) => {
-          const active = Math.abs(inputs.jlpAmount - p.value) < 0.01;
-          return (
-            <button
-              key={p.label}
-              type="button"
-              className={styles.chip}
-              data-active={active}
-              onClick={() => onChange({ jlpAmount: p.value })}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
+      <p className={shared.hint}>
+        {money(model.position.positionUsd.value)},{" "}
+        {percent(model.position.shareOfPoolPct.value, 4)} of the pool
+      </p>
     </div>
   );
 }
@@ -159,18 +139,24 @@ function WalletSource({ onAmount, active }: { onAmount: (jlp: number) => void; a
   if (connected && owner) {
     return (
       <div className={styles.walletBox}>
-        <div className={styles.walletRow}>
-          <span className={styles.walletDot} aria-hidden="true" />
-          <p className={styles.walletAddr}>
-            Connected as <strong>{shortAddress(owner)}</strong>
+        <div className={styles.owner}>
+          <p>
+            <strong>{shortAddress(owner)}</strong>
             {wallet ? ` in ${wallet.adapter.name}` : ""}
           </p>
+          <button
+            type="button"
+            className={shared.linkButton}
+            onClick={() => disconnect().catch(() => {})}
+          >
+            Disconnect
+          </button>
         </div>
         {balance.status === "loading" && <p className={shared.hint}>Reading JLP balance</p>}
         {balance.status === "ready" && (
-          <p className={styles.walletBal}>
+          <p className={shared.hint}>
             {balance.uiAmount && balance.uiAmount > 0
-              ? `Holds ${plain(balance.uiAmount, 2)} JLP. The amount below now uses it.`
+              ? `Holds ${plain(balance.uiAmount, 2)} JLP. The amount above now uses it.`
               : "This wallet holds no JLP. Pick a top holder or type an amount."}
             {balance.mode === "fixture" ? " This is an example balance: snapshot mode does not read wallets." : ""}
           </p>
@@ -185,13 +171,6 @@ function WalletSource({ onAmount, active }: { onAmount: (jlp: number) => void; a
             </button>
           </div>
         )}
-        <button
-          type="button"
-          className={shared.buttonQuiet}
-          onClick={() => disconnect().catch(() => {})}
-        >
-          Disconnect
-        </button>
       </div>
     );
   }
@@ -201,7 +180,7 @@ function WalletSource({ onAmount, active }: { onAmount: (jlp: number) => void; a
       <div className={styles.walletBox}>
         <p className={shared.hint}>
           No Solana wallet found in this browser. Install Phantom, Solflare or Backpack, then
-          reload. Or switch to Top holders or Type it.
+          reload. Or switch to Top holders or Type.
         </p>
       </div>
     );
@@ -209,12 +188,12 @@ function WalletSource({ onAmount, active }: { onAmount: (jlp: number) => void; a
 
   return (
     <div className={styles.walletBox}>
-      <ul className={styles.walletUl}>
+      <ul className={styles.wallets}>
         {wallets.map((w) => (
           <li key={w.adapter.name}>
             <button
               type="button"
-              className={styles.walletOption}
+              className={shared.buttonQuiet}
               disabled={connecting}
               onClick={() => {
                 select(w.adapter.name);
@@ -281,7 +260,7 @@ function HoldersSource({
   }
 
   return (
-    <div className={styles.holdersWrap}>
+    <div className={styles.walletBox}>
       <ul className={styles.holders} role="radiogroup" aria-label="Top JLP holders">
         {data.holders.map((h) => (
           <li key={h.address}>
@@ -292,14 +271,15 @@ function HoldersSource({
                 checked={selected === h.address}
                 onChange={() => onPick(h.jlp, h.address)}
               />
-              <span className={styles.rank}>#{h.rank}</span>
-              <span className={styles.holderName}>{h.label ?? shortAddress(h.address)}</span>
-              <span className={styles.holderValue}>{money(h.valueUsd)}</span>
+              <span>
+                {h.rank}. {h.label ?? shortAddress(h.address)}
+              </span>
+              <strong>{money(h.valueUsd)}</strong>
             </label>
           </li>
         ))}
       </ul>
-      <p className={styles.holdersAttr}>
+      <p className={shared.hint}>
         <a href={COINGECKO_HREF} target="_blank" rel="noreferrer">
           Powered by CoinGecko API
         </a>
@@ -309,66 +289,54 @@ function HoldersSource({
   );
 }
 
-export function PositionPanel({
+/** The order form: how much JLP, how much of it to hedge, what that costs, and the signature. */
+export function Rail({
   model,
   inputs,
   onChange,
-  source: controlledSource,
+  source,
   onSourceChange,
-  ordersSlot,
-  signAction,
-  signDetail,
+  children,
 }: {
   model: DeskModel;
   inputs: DeskInputs;
   onChange: (patch: Partial<DeskInputs>) => void;
-  source?: PositionSource;
-  onSourceChange?: (next: PositionSource) => void;
-  ordersSlot?: ReactNode;
-  signAction?: ReactNode;
-  signDetail?: ReactNode;
+  source: PositionSource;
+  onSourceChange: (next: PositionSource) => void;
+  /** The sign button and what it produced. */
+  children?: ReactNode;
 }) {
-  const [internalSource, setInternalSource] = useState<PositionSource>("amount");
-  const source = controlledSource ?? internalSource;
-  const setSource = onSourceChange ?? setInternalSource;
-
   const [holder, setHolder] = useState<string | null>(null);
-  const groupId = useId();
-  const ratioId = useId();
-  const aprId = useId();
-
+  const uid = useId();
   const ratioPct = Math.round(inputs.hedgeRatio * 100);
+  const { apy } = model;
+  const shortUsd = model.ticket.reduce((sum, l) => sum + l.notionalUsd.value, 0);
 
   const toggleAsset = (symbol: AssetSymbol) => {
     const has = inputs.hedgedAssets.includes(symbol);
-    const next = has
-      ? inputs.hedgedAssets.filter((a) => a !== symbol)
-      : ASSETS.filter((a) => a === symbol || inputs.hedgedAssets.includes(a));
-    onChange({ hedgedAssets: next });
+    onChange({
+      hedgedAssets: ASSETS.filter((a) => (a === symbol ? !has : inputs.hedgedAssets.includes(a))),
+    });
   };
 
   return (
     <section
       id="position-panel"
       tabIndex={-1}
-      className={styles.card}
-      aria-labelledby={`${groupId}-h`}
+      className={styles.rail}
+      aria-labelledby={`${uid}-h`}
     >
-      <div className={styles.head}>
-        <h2 id={`${groupId}-h`} className={styles.title}>
-          Your position
-        </h2>
-        <span className={styles.capitalPill}>
-          {money(model.apy.capitalUsd.value)} capital
-        </span>
-      </div>
+      <h2 id={`${uid}-h`} className={shared.srOnly}>
+        Your position
+      </h2>
 
-      {/* Source Segmented Tabs */}
-      <fieldset className={`${shared.segmented} ${styles.sourceTabs}`}>
+      <Amount inputs={inputs} model={model} onChange={onChange} />
+
+      <fieldset className={shared.segmented}>
         <legend>JLP amount from</legend>
         {(
           [
-            ["amount", "Type it"],
+            ["amount", "Type"],
             ["wallet", "Wallet"],
             ["holders", "Top holders"],
           ] as const
@@ -376,23 +344,17 @@ export function PositionPanel({
           <label key={id} className={shared.segment}>
             <input
               type="radio"
-              name={`${groupId}-source`}
+              name={`${uid}-source`}
               checked={source === id}
-              onChange={() => setSource(id)}
+              onChange={() => onSourceChange(id)}
             />
             <span>{text}</span>
           </label>
         ))}
       </fieldset>
 
-      {/* Source Body */}
       {source === "wallet" && (
-        <WalletSource
-          active
-          onAmount={(jlp) => {
-            onChange({ jlpAmount: jlp });
-          }}
-        />
+        <WalletSource active onAmount={(jlp) => onChange({ jlpAmount: jlp })} />
       )}
       {source === "holders" && (
         <HoldersSource
@@ -405,56 +367,52 @@ export function PositionPanel({
         />
       )}
 
-      {/* Position Input Well (always visible so users see and tweak active JLP size) */}
-      <AmountWell inputs={inputs} model={model} onChange={onChange} />
-
-      {/* Hedge Ratio Control */}
-      <div className={styles.block}>
-        <div className={styles.blockTop}>
-          <label className={styles.blockLabel} htmlFor={ratioId}>
+      <div>
+        <div className={styles.ratioTop}>
+          <label className={shared.label} htmlFor={`${uid}-ratio`}>
             Hedge ratio
           </label>
-          <span className={styles.ratioReadout}>{percent(ratioPct, 0)}</span>
+          <output htmlFor={`${uid}-ratio`}>{percent(ratioPct, 0)}</output>
         </div>
         <input
-          id={ratioId}
+          id={`${uid}-ratio`}
           className={styles.range}
+          style={{ "--at": ratioPct / RATIO_MAX } as CSSProperties}
           type="range"
           min={0}
-          max={150}
+          max={RATIO_MAX}
           step={1}
           value={ratioPct}
           onChange={(e) => onChange({ hedgeRatio: Number(e.target.value) / 100 })}
           aria-valuetext={`${ratioPct} percent`}
         />
-        <div className={styles.presets} role="group" aria-label="Quick hedge ratios">
-          {RATIO_PRESETS.map((pct) => (
+        <div className={styles.stops} role="group" aria-label="Quick hedge ratios">
+          {RATIO_STOPS.map((stop) => (
             <button
-              key={pct}
+              key={stop}
               type="button"
-              className={styles.chip}
-              data-active={ratioPct === pct}
-              onClick={() => onChange({ hedgeRatio: pct / 100 })}
+              style={{ "--at": stop / RATIO_MAX } as CSSProperties}
+              aria-pressed={ratioPct === stop}
+              onClick={() => onChange({ hedgeRatio: stop / 100 })}
             >
-              {pct}%
+              {stop}%
             </button>
           ))}
         </div>
       </div>
 
-      {/* Assets to Hedge */}
-      <fieldset className={styles.assets}>
-        <legend className={styles.blockLabel}>Assets to hedge</legend>
-        <div className={styles.assetRow}>
+      <fieldset>
+        <legend className={shared.label}>Assets to hedge</legend>
+        <div className={styles.assets}>
           {ASSETS.map((a) => (
-            <label key={a} className={styles.asset} data-asset={a}>
+            <label key={a}>
               <input
                 type="checkbox"
                 checked={inputs.hedgedAssets.includes(a)}
                 onChange={() => toggleAsset(a)}
               />
               <span>
-                <span className={styles.assetDot} aria-hidden="true" />
+                <TokenIcon symbol={a} size={18} />
                 {a}
               </span>
             </label>
@@ -462,56 +420,38 @@ export function PositionPanel({
         </div>
       </fieldset>
 
-      {/* Fee APR Baseline */}
-      <div className={styles.aprRow}>
-        <label className={styles.blockLabel} htmlFor={aprId}>
-          Fee APR baseline
-        </label>
-        <div className={styles.selectWrap}>
-          <select
-            id={aprId}
-            className={styles.select}
-            value={inputs.aprSource}
-            onChange={(e) => onChange({ aprSource: e.target.value as AprSource })}
-          >
-            {APR_OPTIONS.map((o) => {
-              const fig = model.pool.apr[o.id];
-              return (
-                <option key={o.id} value={o.id} disabled={!fig}>
-                  {o.label}
-                  {fig ? ` (${percent(fig.value, 1)})` : " (Unavailable)"}
-                </option>
-              );
-            })}
-          </select>
-          <svg
-            className={styles.selectChevron}
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M3.5 5.25L7 8.75L10.5 5.25"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-      </div>
-
-      {/* Execution Costs Disclosure */}
       <details className={styles.more}>
-        <summary className={styles.summary}>
-          <span>Execution assumptions</span>
-          <span className={styles.summaryMeta}>
-            {inputs.leverage}x margin, {inputs.takerFeeBps} bps fee
+        <summary>
+          Assumptions
+          <span>
+            {APR_OPTIONS.find((o) => o.id === inputs.aprSource)?.short}, {inputs.leverage}x margin
           </span>
         </summary>
         <div className={styles.moreBody}>
+          <div className={shared.field}>
+            <label className={shared.label} htmlFor={`${uid}-apr`}>
+              JLP fee yield from
+            </label>
+            <select
+              id={`${uid}-apr`}
+              className={shared.input}
+              value={inputs.aprSource}
+              onChange={(e) => onChange({ aprSource: e.target.value as AprSource })}
+            >
+              {APR_OPTIONS.map((o) => {
+                const fig = model.pool.apr[o.id];
+                return (
+                  <option key={o.id} value={o.id} disabled={!fig}>
+                    {o.label}
+                    {fig ? ` (${percent(fig.value, 1)})` : " (not loaded)"}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <p className={shared.hint}>
+            {APR_OPTIONS.find((o) => o.id === inputs.aprSource)?.detail}
+          </p>
           <div className={styles.three}>
             <NumberField
               label="Leverage"
@@ -523,7 +463,7 @@ export function PositionPanel({
               onCommit={(n) => onChange({ leverage: n })}
             />
             <NumberField
-              label="Taker fee"
+              label="Fee"
               suffix="bps"
               value={inputs.takerFeeBps}
               min={0}
@@ -541,18 +481,33 @@ export function PositionPanel({
               onCommit={(n) => onChange({ slippageBps: n })}
             />
           </div>
-          <p className={shared.hint}>
-            {APR_OPTIONS.find((o) => o.id === inputs.aprSource)?.detail}
-          </p>
         </div>
       </details>
 
-      {/* Embedded Active Short Orders Slip */}
-      {ordersSlot ? <div className={styles.ordersWrap}>{ordersSlot}</div> : null}
+      <dl className={styles.sums}>
+        <div>
+          <dt>Shorts, total</dt>
+          <dd>{money(shortUsd)}</dd>
+        </div>
+        <div>
+          <dt>Margin to post</dt>
+          <dd>
+            <Num figure={apy.marginUsd} text={money(apy.marginUsd.value)} label="margin" />
+          </dd>
+        </div>
+        <div>
+          <dt>Capital in use</dt>
+          <dd>
+            <Num figure={apy.capitalUsd} text={money(apy.capitalUsd.value)} label="capital" />
+          </dd>
+        </div>
+        <div className={styles.total}>
+          <dt>Net yield, today's rates</dt>
+          <dd>{percent(apy.netApyOnCapitalPct.value, 1)}</dd>
+        </div>
+      </dl>
 
-      {/* Primary Jupiter Lime Sign Action & Verification Detail */}
-      {signAction ? <div className={styles.signWrap}>{signAction}</div> : null}
-      {signDetail ? <div className={styles.signDetailWrap}>{signDetail}</div> : null}
+      {children}
     </section>
   );
 }

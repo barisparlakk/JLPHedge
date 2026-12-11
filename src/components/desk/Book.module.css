@@ -1,0 +1,278 @@
+.book {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.book th,
+.book td {
+  padding: 0;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+
+.book th:nth-child(2),
+.book td:nth-child(2) {
+  width: 7.5rem;
+  text-align: center;
+}
+
+.book tr > :first-child {
+  text-align: right;
+}
+
+.book tr > :last-child {
+  text-align: left;
+}
+
+.book thead th {
+  padding-bottom: 0.25rem;
+  font-size: var(--t-md);
+  color: var(--fg-2);
+}
+
+.heads {
+  display: flex;
+  justify-content: space-between;
+}
+
+.book tbody td {
+  padding-top: 0.875rem;
+}
+
+.book tbody th {
+  font-size: var(--t-sm);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.book tbody th svg {
+  display: block;
+  margin: 0 auto 0.25rem;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  white-space: nowrap;
+}
+
+.book tr > :first-child .line {
+  justify-content: flex-end;
+}
+
+.line strong {
+  font-size: 1.375rem;
+  font-stretch: 108%;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-2);
+}
+
+.venue {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.venue:hover {
+  text-decoration-thickness: 2px;
+}
+
+.funding {
+  margin-left: auto;
+  color: var(--fg-2);
+}
+
+.funding button {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* The bars --------------------------------------------------------------- */
+
+.track {
+  position: relative;
+  display: flex;
+  height: 2.25rem;
+  margin-top: 0.25rem;
+}
+
+.book tr > :first-child .track {
+  justify-content: flex-end;
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  transition: width var(--move) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.long {
+  background: var(--long-cobalt);
+}
+
+.short {
+  background: var(--short-cobalt);
+}
+
+.hole {
+  border: 2px dashed var(--gap-cobalt);
+}
+
+.excess {
+  background: var(--gap-cobalt);
+}
+
+.track > .byWeight {
+  position: absolute;
+  top: -0.25rem;
+  height: 2.75rem;
+  width: 0;
+  border-left: 2px dashed var(--on-cobalt);
+  transition: opacity 120ms var(--move);
+}
+
+.short ~ .byWeight {
+  margin-left: -1px;
+}
+
+/* Totals ----------------------------------------------------------------- */
+
+.book tfoot td {
+  padding-top: 1rem;
+  vertical-align: top;
+  color: var(--fg-2);
+}
+
+.book tfoot strong {
+  font-size: var(--t-lg);
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.book tfoot td:nth-child(2) > * {
+  display: block;
+  line-height: 1.35;
+}
+
+.book tfoot td[data-flat="false"] strong {
+  color: var(--down);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  margin-top: 1rem;
+  font-size: var(--t-sm);
+  color: var(--fg-2);
+}
+
+.key i {
+  display: inline-block;
+  height: 0.875rem;
+  margin-right: 0.5rem;
+  vertical-align: -0.125rem;
+}
+
+.keyMark {
+  border-left: 2px dashed var(--fg);
+}
+
+.keyHole {
+  width: 1.125rem;
+  border: 2px dashed var(--gap-cobalt);
+}
+
+.keyExcess {
+  width: 1.125rem;
+  background: var(--gap-cobalt);
+}
+
+@media (max-width: 1279px) {
+  .contract,
+  .on {
+    display: none;
+  }
+
+  .book th:nth-child(2),
+  .book td:nth-child(2) {
+    width: 6rem;
+  }
+}
+
+@media (max-width: 699px) {
+  .book th:nth-child(2),
+  .book td:nth-child(2) {
+    width: 4.25rem;
+  }
+
+  .book thead th {
+    font-size: var(--t-sm);
+  }
+
+  .heads {
+    flex-direction: column;
+  }
+
+  .heads > :last-child {
+    align-self: flex-end;
+  }
+
+  .line {
+    flex-wrap: wrap;
+    gap: 0 0.375rem;
+    font-size: var(--t-sm);
+  }
+
+  .line strong {
+    font-size: var(--t-lg);
+    font-stretch: 96%;
+  }
+
+  .book tbody td:last-child .line strong {
+    flex-basis: 100%;
+  }
+
+  .book tfoot td > * {
+    display: block;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .book tfoot td {
+    font-size: var(--t-sm);
+  }
+
+  .book tfoot strong {
+    font-size: var(--t-md);
+    font-stretch: 92%;
+  }
+
+  .book tfoot td:nth-child(2) strong {
+    font-size: var(--t-sm);
+  }
+
+  .track {
+    height: 1.75rem;
+  }
+
+  .track > .byWeight {
+    height: 2.25rem;
+  }
+}

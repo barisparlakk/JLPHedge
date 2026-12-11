@@ -1,242 +1,60 @@
-.slotBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.1875rem 0.55rem;
-  border-radius: 999px;
-  border: 1px solid var(--rule);
-  background: var(--field);
-  color: var(--ink-3);
-  font-size: var(--step--2);
+.gap {
+  margin-block: 1.5rem 2rem;
+}
+
+.more {
+  border-bottom: 1px solid var(--line);
+}
+
+.more summary {
+  min-height: 3.25rem;
+  padding-top: 0.875rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.diffGood,
-.diffWarn {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.125rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 650;
-}
-
-.diffGood {
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-}
-
-.diffWarn {
-  background: var(--exposure-soft);
-  border: 1px solid var(--exposure-border);
-  color: var(--exposure-ink);
-}
-
-.accordion {
-  margin-top: 1rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--field);
-  overflow: hidden;
-}
-
-.accordionSummary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.375rem 1rem;
-  min-height: var(--tap);
-  padding: 0.625rem 0.875rem;
-  font-size: var(--step--1);
-  font-weight: 650;
-  color: var(--ink);
   cursor: pointer;
-  list-style: none;
-  transition: background-color 140ms ease;
 }
 
-.accordionSummary::-webkit-details-marker {
-  display: none;
+.more[open] {
+  padding-bottom: 1.5rem;
 }
 
-.accordionSummary:hover {
-  background: var(--surface-hover);
-}
-
-.accordionMeta {
-  font-size: var(--step--2);
-  font-weight: 500;
-  color: var(--ink-3);
-}
-
-.accordionBody {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding: 1rem 0.875rem;
-  border-top: 1px solid var(--rule);
-}
-
-.subNote {
-  color: var(--ink-3);
-  font-size: var(--step--2);
-  margin-bottom: 0.625rem;
-  max-width: 72ch;
+.more .left {
+  text-align: left;
 }
 
 .formulas {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: 0.875rem;
+  columns: 24rem;
+  column-gap: 3rem;
 }
 
-.formula {
-  display: grid;
-  gap: 0.3rem;
-  align-content: start;
-  min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--paper-2);
+.formulas > div {
+  break-inside: avoid;
+  padding-block: 0.75rem;
+  font-size: var(--t-sm);
+  color: var(--fg-2);
 }
 
-.formula dt {
-  font-weight: 700;
-  font-size: var(--step--1);
-  color: var(--ink);
-}
-
-.formula dd {
-  margin: 0;
-}
-
-.expression {
-  padding: 0.375rem 0.5rem;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  font-size: var(--step--2);
+.formulas dt {
+  font-size: var(--t-md);
   font-weight: 600;
-  color: var(--accent);
-  overflow-wrap: anywhere;
+  color: var(--fg);
 }
 
-.explain {
-  color: var(--ink-2);
-  font-size: var(--step--2);
-  text-align: left;
-  line-height: 1.45;
+.formulas dt + dd {
+  margin-block: 0.125rem 0.25rem;
+  font-weight: 600;
+  color: var(--cobalt);
+  overflow-wrap: anywhere;
 }
 
 .sources {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: 0.75rem;
+  margin-top: 0.5rem;
 }
 
-.sources li {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--rule);
-  border-left: 2px solid var(--hedge);
-  border-radius: var(--radius-sm);
-  background: var(--paper-2);
-  min-width: 0;
-}
-
-.sourceHead {
-  font-size: var(--step--1);
-  color: var(--ink);
-}
-
-.sourceMeta {
-  font-size: var(--step--2);
-  color: var(--ink-3);
+.sources span {
+  display: block;
+  font-size: var(--t-sm);
+  color: var(--fg-3);
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 900px), (pointer: coarse) {
-  .sourceMeta a {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
-  }
-}
-
-@media (max-width: 699px) {
-  .checksTable,
-  .checksTable tbody {
-    display: block;
-    width: 100%;
-  }
-
-  .checksTable thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .checksTable tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "name diff"
-      "ours indep";
-    align-items: center;
-    gap: 0.1875rem 0.5rem;
-    padding: 0.45rem 0.625rem;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .checksTable tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .checksTable td,
-  .checksTable td:first-child,
-  .checksTable td:last-child {
-    display: block;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-    text-align: left;
-  }
-
-  .checkName {
-    grid-area: name;
-    font-size: var(--step--2);
-    font-weight: 650;
-    color: var(--ink);
-  }
-
-  .checkDiff {
-    grid-area: diff;
-    justify-self: end;
-  }
-
-  .checkOurs {
-    grid-area: ours;
-    font-size: var(--step--2);
-    color: var(--ink-2);
-  }
-
-  .checkIndep {
-    grid-area: indep;
-    justify-self: end;
-    font-size: var(--step--2);
-    color: var(--ink-3);
-  }
-
-  .checkOurs::before,
-  .checkIndep::before {
-    content: attr(data-label) " ";
-    color: var(--ink-3);
-    font-weight: 500;
-  }
 }

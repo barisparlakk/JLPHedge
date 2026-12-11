@@ -7,12 +7,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import type { Figure } from "../../lib/desk";
 import { useModel } from "./context";
 import { dateTimeLabel } from "./fmt";
 import styles from "./How.module.css";
+import shared from "./shared.module.css";
 
 const POPOVER_WIDTH = 352;
 const MARGIN = 12;
@@ -82,7 +83,7 @@ function Popover({
     };
   }, [anchor, onClose, place]);
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       id={id}
@@ -100,17 +101,11 @@ function Popover({
       ) : (
         <h4 className={styles.title}>Where this comes from</h4>
       )}
-      <p className={styles.origin}>
-        {figure.computedByUs
-          ? "Calculated by JLPHedge."
-          : "Reported by the source, not recalculated."}
-      </p>
       {sources.length > 0 && (
         <ul className={styles.sources}>
           {sources.map((s) => (
             <li key={s.id}>
-              <span className={styles.provider}>{s.provider}</span>
-              <span>{s.label}</span>
+              <span className={styles.provider}>{s.provider}</span> {s.label}
               <span className={styles.meta}>
                 {s.endpoint}, fetched {dateTimeLabel(s.fetchedAt)}
               </span>
@@ -118,22 +113,27 @@ function Popover({
           ))}
         </ul>
       )}
-      {cg?.attribution && (
-        <p className={styles.attribution}>
+      <p className={styles.sources}>
+        {figure.computedByUs
+          ? "Calculated by JLPHedge from the sources above."
+          : "Reported by the source, not recalculated."}
+      </p>
+      <div className={styles.foot}>
+        {cg?.attribution && (
           <a href={cg.attribution.href} target="_blank" rel="noreferrer">
             {cg.attribution.text}
           </a>
-        </p>
-      )}
-      <button type="button" className={styles.close} onClick={onClose}>
-        Close
-      </button>
-    </div>
+        )}
+        <button type="button" className={styles.close} onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
-/** Small "how" button that opens the formula, source and time behind a figure. */
-export function How({ figure, label }: { figure: Figure; label: string }) {
+function useHow() {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -141,43 +141,52 @@ export function How({ figure, label }: { figure: Figure; label: string }) {
     setOpen(false);
     btn.current?.focus({ preventScroll: true });
   }, []);
+  const trigger = {
+    ref: btn,
+    type: "button" as const,
+    "aria-expanded": open,
+    "aria-controls": open ? id : undefined,
+    "aria-haspopup": "dialog" as const,
+    onClick: () => setOpen((o) => !o),
+  };
+  const popover = (figure: Figure) =>
+    open ? <Popover figure={figure} anchor={btn} id={id} onClose={close} /> : null;
+  return { trigger, popover };
+}
 
+/** A text button that opens the formula and sources behind a table or chart. */
+export function How({
+  figure,
+  label,
+  text = "How this is calculated",
+}: {
+  figure: Figure;
+  label: string;
+  text?: string;
+}) {
+  const { trigger, popover } = useHow();
   return (
     <>
-      <button
-        ref={btn}
-        type="button"
-        className={styles.how}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        aria-haspopup="dialog"
-        aria-label={`How ${label} is made`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        how
+      <button {...trigger} className={styles.link}>
+        {text}
+        <span className={shared.srOnly}>: {label}</span>
       </button>
-      {open && <Popover figure={figure} anchor={btn} id={id} onClose={close} />}
+      {popover(figure)}
     </>
   );
 }
 
-/** A formatted figure with its "how" button when it has a formula. */
-export function Num({
-  figure,
-  text,
-  label,
-  children,
-}: {
-  figure: Figure;
-  text: string;
-  label: string;
-  children?: ReactNode;
-}) {
+/** A figure. When it has a formula, the number itself opens it. */
+export function Num({ figure, text, label }: { figure: Figure; text: string; label: string }) {
+  const { trigger, popover } = useHow();
+  if (!figure.formulaId) return <>{text}</>;
   return (
-    <span className={styles.num}>
-      <span>{text}</span>
-      {children}
-      {figure.formulaId ? <How figure={figure} label={label} /> : null}
-    </span>
+    <>
+      <button {...trigger} className={styles.num}>
+        {text}
+        <span className={shared.srOnly}>, how {label} is made</span>
+      </button>
+      {popover(figure)}
+    </>
   );
 }

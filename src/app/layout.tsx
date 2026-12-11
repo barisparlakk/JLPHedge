@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Archivo } from "next/font/google";
 import type { ReactNode } from "react";
 import { SolanaProviders } from "../lib/solana-client";
 import "./tokens.css";
 import "./globals.css";
 
-const grotesk = Plus_Jakarta_Sans({
+const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-grotesk",
+  axes: ["wdth"],
+  variable: "--font-archivo",
   display: "swap",
 });
 
-/** Dark Solana DeFi mark: amber long exposure above, cyan short hedge below, lime axis. */
+/** The mark is the hedge book in small: what you hold left of the spine, the short right of it. */
 const ICON =
   "data:image/svg+xml," +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0b0f17"/><rect x="5" y="6" width="22" height="7" rx="2" fill="#f59e0b"/><rect x="5" y="15" width="22" height="2" rx="1" fill="#c7f284"/><rect x="5" y="19" width="17" height="7" rx="2" fill="#38bdf8"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1233b4"/><path fill="#ff9433" d="M4 7h10v5H4zM8 13.5h6v5H8zM10 20h4v5h-4z"/><path fill="#fff" d="M18 7h10v5H18zM18 13.5h6v5h-6zM18 20h4v5h-4z"/></svg>',
   );
 
 const DESCRIPTION =
@@ -37,7 +37,7 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="en" className={grotesk.variable}>
+    <html lang="en" className={archivo.variable}>
       <body>
         <SolanaProviders>{children}</SolanaProviders>
       </body>

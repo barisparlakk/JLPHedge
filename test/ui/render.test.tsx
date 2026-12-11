@@ -11,19 +11,19 @@ import {
   type DeskPayloads,
 } from "../../src/lib/desk";
 import { SolanaProviders } from "../../src/lib/solana-client";
-import { Balance, balanceSentence } from "../../src/components/desk/Balance";
 import { Bands } from "../../src/components/desk/Bands";
+import { Book, orderParts, reasonSentence, tradeSentence } from "../../src/components/desk/Book";
 import { ModelContext } from "../../src/components/desk/context";
 import { Exit, exitSentence } from "../../src/components/desk/Exit";
 import { Header } from "../../src/components/desk/Header";
-import { Orders, orderParts } from "../../src/components/desk/Orders";
 import { History } from "../../src/components/desk/History";
 import { Methods } from "../../src/components/desk/Methods";
-import { PositionPanel } from "../../src/components/desk/PositionPanel";
+import { Outcome } from "../../src/components/desk/Outcome";
+import { Rail } from "../../src/components/desk/Rail";
 import { Shocks } from "../../src/components/desk/Shocks";
-import { SignPolicy, Ticket } from "../../src/components/desk/Ticket";
+import { SignButton, SignDetail, useSigner } from "../../src/components/desk/Sign";
 import { Venues } from "../../src/components/desk/Venues";
-import { YieldHero } from "../../src/components/desk/Yield";
+import { Yield } from "../../src/components/desk/Yield";
 import { intervalLabel, intervalLabelShort, parseAmount } from "../../src/components/desk/fmt";
 import { FIXTURE_NOW, loadFixturePayloads } from "../desk/payloads";
 
@@ -39,22 +39,43 @@ function build(patch: Partial<DeskInputs> = {}, p: Partial<DeskPayloads> = {}): 
   return buildDeskModel({ ...payloads, ...p }, { ...DEFAULT_INPUTS, ...patch }, FIXTURE_NOW);
 }
 
+function Signing({ model, inputs }: { model: DeskModel; inputs: DeskInputs }) {
+  const signer = useSigner(model, inputs);
+  return (
+    <>
+      <SignButton s={signer} onConnect={noop} />
+      <SignDetail s={signer} />
+    </>
+  );
+}
+
 function renderAll(model: DeskModel, inputs: DeskInputs): string {
   const node: ReactElement = (
     <SolanaProviders>
       <ModelContext.Provider value={model}>
         <Header model={model} fetchedAt={null} refreshing={false} onRefresh={noop} />
-        <YieldHero model={model} />
-        <Balance model={model} hedgeRatio={inputs.hedgeRatio} />
-        <Orders model={model} inputs={inputs} />
-        <PositionPanel
+        <h1>{tradeSentence(model)}</h1>
+        <p>{reasonSentence(model, inputs.hedgeRatio)}</p>
+        <Book model={model} />
+        <Outcome model={model} />
+        <Rail
           model={model}
           inputs={inputs}
           onChange={noop}
-          signAction={<SignPolicy model={model} inputs={inputs} />}
+          source="amount"
+          onSourceChange={noop}
+        >
+          <Signing model={model} inputs={inputs} />
+        </Rail>
+        <Yield model={model} inputs={inputs} />
+        <Venues
+          model={model}
+          inputs={inputs}
+          onChange={noop}
+          asset="SOL"
+          onAsset={noop}
+          onRetry={noop}
         />
-        <Ticket model={model} inputs={inputs} />
-        <Venues model={model} inputs={inputs} onChange={noop} onRetry={noop} />
         <History model={model} inputs={inputs} onChange={noop} onRetry={noop} />
         <Bands model={model} inputs={inputs} onChange={noop} onRetry={noop} />
         <Shocks model={model} />
@@ -77,46 +98,69 @@ describe("desk sections render from the fixture model", () => {
     expectClean(html);
     for (const heading of [
       "Your position",
-      "Net yield, current rate",
-      "The balance",
-      "Hedge ticket",
+      "JLP leaves you long",
+      "Just holding JLP",
+      "With this hedge",
       "Net yield, line by line",
       "Where to short",
       "Where JLP&#x27;s return came from",
-      "Rebalance bands",
+      "When to rebalance",
       "If prices move",
       "Getting out",
-      "How these numbers are made",
+      "How these numbers are checked",
     ]) {
       expect(html, heading).toContain(heading);
     }
     expect(html).toContain("Snapshot from 10 Dec 2026");
-    expect(html).not.toContain("Updated ");
+    expect(html).not.toContain(", updated ");
     expect(html).toContain("Powered by CoinGecko API");
     expect(html).toContain("Signing is free and moves no funds");
-    expect(html).toContain("Sign this policy");
+    expect(html).toContain("Connect wallet to sign");
     expect(html).toContain("https://faucet.solana.com");
   });
 
-  it("leads with the net yield as one numeral and sets it against the unhedged yield and replay", () => {
-    const model = build();
-    const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toMatch(/>25\.1%<\/p>/);
-    expect(html).toContain("net yield on capital");
-    expect(html).toContain("vs 20.8% unhedged");
-    expect(html).toContain("Past year, replayed:");
-    expect(html).toContain(">4.5%<");
-    expect(html).toContain("holding JLP: −29.8%");
+  it("sets the hedge against just holding JLP, for the past year and at today's rates", () => {
+    const html = renderToStaticMarkup(<Outcome model={build()} />);
+    const figures = [...html.matchAll(/>([+−]?\d+\.\d%)</g)].map((m) => m[1]);
+    expect(figures).toEqual(["−29.8%", "+4.5%", "20.8%", "25.1%"]);
+    expect(html).toContain("Replayed on real prices and funding");
+    expect(html).toContain("if fees and funding stay put");
+    expect(html).toContain("Fees only, plus or minus price");
+  });
+
+  it("puts today's funding next to the past year and does not oversell the hedge", () => {
+    const html = renderAll(build(), DEFAULT_INPUTS);
     expect(html).toContain("Past year on Hyperliquid: SOL +1.3%, ETH +6.0%, BTC +5.8%");
     expect(html).toContain("is far from typical");
     expect(html).not.toContain("removes the price risk");
     expect(html).toContain("offsets SOL, ETH and BTC price moves");
   });
 
-  it("typesets each short order with its size apart from the words around it", () => {
+  it("states the trade in one sentence", () => {
+    expect(tradeSentence(build())).toBe(
+      "Short 255 SOL, 1.704 ETH and 0.0714 BTC to hedge 10,000 JLP",
+    );
+    expect(tradeSentence(build({ hedgedAssets: ["ETH"] }))).toBe(
+      "Short 1.704 ETH to hedge 10,000 JLP",
+    );
+    expect(tradeSentence(build({ hedgeRatio: 0 }))).toContain("No shorts");
+    expect(tradeSentence(build({ hedgedAssets: [] }))).toContain("No shorts");
+    expect(tradeSentence(build({ jlpAmount: 0 }))).toContain("Enter a JLP amount");
+  });
+
+  it("gives each short its size, venue and contract in the book", () => {
     const model = build();
-    const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toMatch(/Short<\/span><span[^>]*>255<\/span><span[^>]*>SOL<\/span><span[^>]*>on Kraken<\/span><span[^>]*>PF_SOLUSD<\/span>/);
+    const html = renderToStaticMarkup(
+      <ModelContext.Provider value={model}>
+        <Book model={model} />
+      </ModelContext.Provider>,
+    );
+    expect(html).toContain("Exposure and hedge by asset, in US dollars");
+    for (const text of ["255 SOL", "Kraken", "PF_SOLUSD", "1.704 ETH", "0.0714 BTC", "$15,460"]) {
+      expect(html, text).toContain(text);
+    }
+    expect(html).toContain("What pool weights would have you short, $22,444 in all");
+    expect(html).not.toContain("Not hedged");
     expect(orderParts(model.ticket[0]!)).toEqual({ size: "255", venue: "Kraken" });
     expect(orderParts({ ...model.ticket[0]!, text: "Short 255 SOL" })).toEqual({
       size: "255",
@@ -124,20 +168,21 @@ describe("desk sections render from the fixture model", () => {
     });
   });
 
-  it("describes the balance band and gives it a data table", () => {
-    const model = build();
-    const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toContain("The balance: what your JLP exposes you to");
-    expect(html).toContain("Exposure and hedge by asset, in US dollars");
-    expect(html).toContain("Pool-weight hedge");
+  it("shows the hole when part of the exposure is not hedged, and the excess when it is too much", () => {
+    const book = (patch: Partial<DeskInputs>) =>
+      renderToStaticMarkup(<Book model={build(patch)} />);
+    expect(book({ hedgeRatio: 0.5 })).toContain("Not hedged");
+    expect(book({ hedgeRatio: 0.5 })).toContain("+$10,722");
+    expect(book({ hedgeRatio: 1.5 })).toContain("Shorted beyond what you hold");
+    expect(book({ hedgeRatio: 1.5 })).toContain("−$10,722");
   });
 
   it("shows ours and the pool-weight hedge side by side in the shock table", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toContain("Left over, our hedge");
+    expect(html).toContain("Left over, this hedge");
     expect(html).toContain("Left over, pool-weight hedge");
-    expect(html).toContain("sized to the pool&#x27;s net delta");
+    expect(html).toContain("ignores traders&#x27; positions");
   });
 
   it("labels funding intervals the three ways", () => {
@@ -158,7 +203,7 @@ describe("desk sections render from the fixture model", () => {
     const html = renderAll(model, DEFAULT_INPUTS);
     expect(html).toContain("actual daily Hyperliquid funding");
     expect(html).toContain("prices known the day before");
-    expect(html).toContain(model.decomposition.betaSum.agrees ? "These agree." : "do not agree");
+    expect(html).toContain(model.decomposition.betaSum.agrees ? "Yes, these agree." : "No, these do not agree.");
 
     const fallbackModel = build({}, { funding: null });
     const fallbackHtml = renderAll(fallbackModel, DEFAULT_INPUTS);
@@ -169,14 +214,14 @@ describe("desk sections render from the fixture model", () => {
   it("shows past-year Hyperliquid funding beside consensus funding in Where to short", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toContain("Past year on Hyperliquid:");
+    expect(html).toContain("Past year on Hyperliquid</dt>");
     expect(html).toContain("+1.3%");
   });
 
   it("shows market-wide open interest beside consensus funding in Where to short", () => {
     const model = build();
     const html = renderAll(model, DEFAULT_INPUTS);
-    expect(html).toContain("Open interest, all venues:");
+    expect(html).toContain("Open interest, all venues");
     expect(html).toContain("$3.38B");
     expect(html).toContain("+3.8%");
     expect(html).toContain("in 24h");
@@ -185,7 +230,7 @@ describe("desk sections render from the fixture model", () => {
     void _omit;
     const noOiHtml = renderAll(build({}, { derivatives: withoutUnderlyings }), DEFAULT_INPUTS);
     expectClean(noOiHtml);
-    expect(noOiHtml).not.toContain("Open interest, all venues:");
+    expect(noOiHtml).not.toContain("Open interest, all venues");
   });
 
   it("renders Getting out with 7-day DEX price vs today's NAV and top 5 pools", () => {
@@ -202,12 +247,11 @@ describe("desk sections render from the fixture model", () => {
     expect(exitSentence(build({ jlpAmount: 50_000 }))).toContain("move the pool");
   });
 
-  it("generates the balance sentence from the model", () => {
-    const model = build();
-    const text = balanceSentence(model, 1);
-    expect(text).toContain("holds");
-    expect(text).toContain("The pool weights alone would say");
-    expect(text).toContain("net delta is zero");
+  it("explains the sizes from the model", () => {
+    const text = reasonSentence(build(), 1);
+    expect(text).toContain("Pool weights say you hold $16,032 of SOL");
+    expect(text).toContain("too big");
+    expect(text).not.toContain("you stay");
   });
 });
 
@@ -228,15 +272,15 @@ describe("extremes and degraded data", () => {
     const inputs = { ...DEFAULT_INPUTS, ...patch };
     const html = renderAll(build(patch), inputs);
     expectClean(html);
-    expect(html).toContain("The balance");
+    expect(html).toContain("JLP leaves you long");
     expect(html).toContain("Net delta");
   });
 
   it("explains the net delta when the hedge is not 100%", () => {
     const model = build({ hedgeRatio: 0.5 });
-    expect(balanceSentence(model, 0.5)).toMatch(/left \$[\d,]+ long/);
+    expect(reasonSentence(model, 0.5)).toMatch(/stay \$[\d,]+ long/);
     const over = build({ hedgeRatio: 1.5 });
-    expect(balanceSentence(over, 1.5)).toMatch(/left \$[\d,]+ short/);
+    expect(reasonSentence(over, 1.5)).toMatch(/stay \$[\d,]+ short/);
   });
 
   it("degrades without derivatives, and blocks signing a ticket with no venue", () => {
@@ -254,9 +298,9 @@ describe("extremes and degraded data", () => {
     expect(model.meta.available.history).toBe(false);
     const html = renderAll(model, DEFAULT_INPUTS);
     expectClean(html);
-    expect(html).not.toContain("Past year, replayed:");
+    expect(html).not.toContain("Replayed on real prices");
     expect(html).toContain("Price and fee history did not load");
-    expect(html).toContain("The band backtest is not available");
+    expect(html).toContain("The rebalance backtest is not available");
   });
 
   it("degrades without the JLP market payload", () => {
